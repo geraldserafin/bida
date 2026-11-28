@@ -1,389 +1,320 @@
 import {
-  AllocationRule,
-  type AllocationRuleId,
-  AllocationRuleNotFound,
-  type ApplyRecurring,
-  type ApplyResult,
-  type EnvelopeNotFound,
-  RecurringIncome,
-  type RecurringIncomeId,
-  RecurringIncomeNotFound,
-  RecurringRule,
-  type RecurringRuleId,
-  RecurringRuleNotFound,
-  type SaveAllocationRule,
-  type SaveRecurringIncome,
-  type SaveRecurringRule,
+  EnvelopeNotFound,
+  Forbidden,
+  HouseholdNotFound,
+  InvalidSchedule,
+  RuleNotFound,
+  type SaveRule,
   type UserId,
 } from "@bida/api-contract";
-import { Context, DateTime, Effect, Layer, Option } from "effect";
-import { SqlClient } from "effect/sql";
-import { EnvelopesService } from "../envelopes/envelopes.module.ts";
-import { ExpensesService } from "../expenses/expenses.module.ts";
-import { IncomesService } from "../incomes/incomes.module.ts";
-import { RecurringRepository } from "./recurring.repository.ts";
+import { Effect } from "effect";
+import type { RuleFields, RuleRow } from "../ledger/ledger.module.ts";
 import {
-  AllocationRulesRepository,
-  RecurringIncomesRepository,
-} from "./rules.repository.ts";
+  addDays,
+  householdFor,
+  householdKey,
+  instantOn,
+  inTx,
+  openOf,
+  refreshPlans,
+  ruleJson,
+  store,
+  todayIn,
+  userOf,
+  walletKey,
+} from "../ledger/ledger.module.ts";
+import {
+  addRuleIncome,
+  linkedKeys,
+  pendingDays,
+  runExpense,
+  runTransfer,
+  walletToday,
+} from "./engine.ts";
 
-const DAY = 24 * 60 * 60 * 1000;
+export const list = Effect.fn("recurring.list")(function* (userId: UserId) {
+  return (yield* store.rulesVisibleTo(userId)).map((r) => ({
+    ...ruleJson(r),
+  }));
+});
 
-/**
- * The first day of the stretch that falls on the day of the month. Rules are
- * on the 1st to the 28th and a stretch is at least 28 days, so there is one.
- */
-const dayIn = (from: string, to: string, dayOfMonth: number): string => {
-  const end = Date.parse(`${to}T00:00:00Z`);
-  for (let t = Date.parse(`${from}T00:00:00Z`); t <= end; t += DAY) {
-    if (new Date(t).getUTCDate() === dayOfMonth) {
-      return new Date(t).toISOString().slice(0, 10);
-    }
+/** Checks a rule against the household and envelope it names. */
+const fieldsOf = Effect.fn("recurring.fieldsOf")(function* (
+  userId: UserId,
+  input: SaveRule,
+) {
+  if (input.frequency === "monthly" && input.dayOfMonth === null)
+    return yield* new InvalidSchedule();
+  if (input.frequency === "weeks" && input.everyWeeks === null)
+    return yield* new InvalidSchedule();
+  if (input.kind === "transfer" && input.target === null)
+    return yield* new InvalidSchedule();
+  // a transfer that follows an income takes its amount and schedule
+  const incomeRuleId =
+    input.kind === "transfer" ? (input.incomeRuleId ?? null) : null;
+  const income =
+    incomeRuleId === null ? undefined : yield* store.ruleById(incomeRuleId);
+  if (
+    incomeRuleId !== null &&
+    (income === undefined ||
+      income.kind !== "income" ||
+      income.userId !== userId)
+  )
+    return yield* new RuleNotFound({ id: incomeRuleId });
+  let householdId: string | null = null;
+  let envelopeId: string | null = null;
+  let today = walletToday();
+  if (input.kind !== "income") {
+    if (input.householdId === null)
+      return yield* new HouseholdNotFound({ id: "" });
+    const { household } = yield* householdFor(userId, input.householdId);
+    householdId = household.id;
+    today = todayIn(household.timeZone);
   }
-  return from;
-};
-
-/** Business rules for recurring expenses, recurring income and allocation rules. */
-export class RecurringService extends Context.Service<
-  RecurringService,
-  {
-    list(userId: UserId): Effect.Effect<ReadonlyArray<RecurringRule>>;
-    create(
-      userId: UserId,
-      input: SaveRecurringRule,
-    ): Effect.Effect<RecurringRule, EnvelopeNotFound>;
-    update(
-      userId: UserId,
-      id: RecurringRuleId,
-      input: SaveRecurringRule,
-    ): Effect.Effect<RecurringRule, RecurringRuleNotFound | EnvelopeNotFound>;
-    remove(
-      userId: UserId,
-      id: RecurringRuleId,
-    ): Effect.Effect<void, RecurringRuleNotFound>;
-
-    listIncomes(userId: UserId): Effect.Effect<ReadonlyArray<RecurringIncome>>;
-    createIncome(
-      userId: UserId,
-      input: SaveRecurringIncome,
-    ): Effect.Effect<RecurringIncome>;
-    updateIncome(
-      userId: UserId,
-      id: RecurringIncomeId,
-      input: SaveRecurringIncome,
-    ): Effect.Effect<RecurringIncome, RecurringIncomeNotFound>;
-    removeIncome(
-      userId: UserId,
-      id: RecurringIncomeId,
-    ): Effect.Effect<void, RecurringIncomeNotFound>;
-
-    listAllocationRules(
-      userId: UserId,
-    ): Effect.Effect<ReadonlyArray<AllocationRule>>;
-    createAllocationRule(
-      userId: UserId,
-      input: SaveAllocationRule,
-    ): Effect.Effect<AllocationRule, EnvelopeNotFound>;
-    updateAllocationRule(
-      userId: UserId,
-      id: AllocationRuleId,
-      input: SaveAllocationRule,
-    ): Effect.Effect<AllocationRule, AllocationRuleNotFound | EnvelopeNotFound>;
-    removeAllocationRule(
-      userId: UserId,
-      id: AllocationRuleId,
-    ): Effect.Effect<void, AllocationRuleNotFound>;
-
-    /** What applying would add for the stretch. Changes nothing. */
-    pending(userId: UserId, input: ApplyRecurring): Effect.Effect<ApplyResult>;
-    /** Adds incomes, then allocations, then expenses; see `ApplyResult`. */
-    apply(userId: UserId, input: ApplyRecurring): Effect.Effect<ApplyResult>;
+  if (input.kind === "expense") {
+    const envelope =
+      input.envelopeId === null
+        ? undefined
+        : yield* store.envelopeById(input.envelopeId);
+    if (envelope === undefined || envelope.householdId !== householdId)
+      return yield* new EnvelopeNotFound({ id: input.envelopeId ?? "" });
+    envelopeId = envelope.id;
   }
->()("bida/recurring/RecurringService") {
-  static readonly layer = Layer.effect(
-    RecurringService,
+  if (income !== undefined)
+    return {
+      kind: input.kind,
+      userId,
+      householdId,
+      envelopeId,
+      name: input.name.trim(),
+      amountMinor: income.amountMinor,
+      estimated: false,
+      frequency: income.frequency,
+      dayOfMonth: income.dayOfMonth,
+      everyWeeks: income.everyWeeks,
+      anchorOn: income.anchorOn,
+      startsOn: income.startsOn,
+      target: input.target,
+      incomeRuleId: income.id,
+      active: input.active,
+    } satisfies RuleFields;
+  const startsOn = input.startsOn ?? today;
+  return {
+    kind: input.kind,
+    userId,
+    householdId,
+    envelopeId,
+    name: input.name.trim(),
+    amountMinor: input.amountMinor,
+    // a transfer moves a known amount; only incomes and expenses are estimated
+    estimated: input.kind === "transfer" ? false : input.estimated,
+    frequency: input.frequency,
+    dayOfMonth: input.frequency === "monthly" ? input.dayOfMonth : null,
+    everyWeeks: input.frequency === "weeks" ? input.everyWeeks : null,
+    anchorOn: input.frequency === "weeks" ? (input.anchorOn ?? startsOn) : null,
+    startsOn,
+    target: input.kind === "transfer" ? input.target : null,
+    incomeRuleId: null,
+    active: input.active,
+  } satisfies RuleFields;
+});
+
+/** Income and transfer rules are their owner's; expense rules: the author or an owner. */
+const ruleFor = Effect.fn("recurring.ruleFor")(function* (
+  userId: UserId,
+  id: string,
+  change: boolean,
+) {
+  const rule = yield* store.ruleById(id);
+  if (rule === undefined) return yield* new RuleNotFound({ id });
+  if (rule.kind !== "expense") {
+    if (rule.userId !== userId) return yield* new RuleNotFound({ id });
+    return rule;
+  }
+  const member =
+    rule.householdId === null
+      ? undefined
+      : yield* store.memberOf(rule.householdId, userId);
+  if (member === undefined) return yield* new RuleNotFound({ id });
+  if (change && rule.userId !== userId && member.role !== "owner")
+    return yield* new Forbidden();
+  return rule;
+});
+
+const keysOf = (fields: { householdId: string | null }, userId: string) =>
+  fields.householdId === null
+    ? [walletKey(userId)]
+    : [walletKey(userId), householdKey(fields.householdId)];
+
+export const create = Effect.fn("recurring.create")(function* (
+  userId: UserId,
+  input: SaveRule,
+) {
+  const fields = yield* fieldsOf(userId, input);
+  const id = crypto.randomUUID();
+  yield* inTx(
+    keysOf(fields, userId),
     Effect.gen(function* () {
-      const repo = yield* RecurringRepository;
-      const incomeRules = yield* RecurringIncomesRepository;
-      const allocationRules = yield* AllocationRulesRepository;
-      const envelopes = yield* EnvelopesService;
-      const expenses = yield* ExpensesService;
-      const incomes = yield* IncomesService;
-      const sql = yield* SqlClient.SqlClient;
-
-      // ---- recurring expenses ------------------------------------------------
-
-      const create = Effect.fn("RecurringService.create")(function* (
-        userId: UserId,
-        input: SaveRecurringRule,
-      ) {
-        yield* envelopes.access(userId, input.envelopeId);
-        const row = yield* RecurringRule.insert
-          .makeEffect({ ...input, userId })
-          .pipe(Effect.orDie);
-        return yield* repo.insert(row);
-      });
-
-      const update = Effect.fn("RecurringService.update")(function* (
-        userId: UserId,
-        id: RecurringRuleId,
-        input: SaveRecurringRule,
-      ) {
-        yield* envelopes.access(userId, input.envelopeId);
-        const updated = yield* repo.update(userId, id, input);
-        return yield* Option.match(updated, {
-          onNone: () => Effect.fail(new RecurringRuleNotFound({ id })),
-          onSome: Effect.succeed,
-        });
-      });
-
-      const remove = Effect.fn("RecurringService.remove")(function* (
-        userId: UserId,
-        id: RecurringRuleId,
-      ) {
-        if (!(yield* repo.remove(userId, id))) {
-          return yield* new RecurringRuleNotFound({ id });
-        }
-      });
-
-      // ---- recurring incomes -------------------------------------------------
-
-      const createIncome = Effect.fn("RecurringService.createIncome")(
-        function* (userId: UserId, input: SaveRecurringIncome) {
-          const row = yield* RecurringIncome.insert
-            .makeEffect({ ...input, userId })
-            .pipe(Effect.orDie);
-          return yield* incomeRules.insert(row);
-        },
-      );
-
-      const updateIncome = Effect.fn("RecurringService.updateIncome")(
-        function* (
-          userId: UserId,
-          id: RecurringIncomeId,
-          input: SaveRecurringIncome,
-        ) {
-          const updated = yield* incomeRules.update(userId, id, input);
-          return yield* Option.match(updated, {
-            onNone: () => Effect.fail(new RecurringIncomeNotFound({ id })),
-            onSome: Effect.succeed,
-          });
-        },
-      );
-
-      const removeIncome = Effect.fn("RecurringService.removeIncome")(
-        function* (userId: UserId, id: RecurringIncomeId) {
-          if (!(yield* incomeRules.remove(userId, id))) {
-            return yield* new RecurringIncomeNotFound({ id });
-          }
-        },
-      );
-
-      // ---- allocation rules --------------------------------------------------
-
-      const createAllocationRule = Effect.fn(
-        "RecurringService.createAllocationRule",
-      )(function* (userId: UserId, input: SaveAllocationRule) {
-        yield* envelopes.access(userId, input.envelopeId);
-        const row = yield* AllocationRule.insert
-          .makeEffect({ ...input, userId })
-          .pipe(Effect.orDie);
-        return yield* allocationRules.insert(row);
-      });
-
-      const updateAllocationRule = Effect.fn(
-        "RecurringService.updateAllocationRule",
-      )(function* (
-        userId: UserId,
-        id: AllocationRuleId,
-        input: SaveAllocationRule,
-      ) {
-        yield* envelopes.access(userId, input.envelopeId);
-        const updated = yield* allocationRules.update(userId, id, input);
-        return yield* Option.match(updated, {
-          onNone: () => Effect.fail(new AllocationRuleNotFound({ id })),
-          onSome: Effect.succeed,
-        });
-      });
-
-      const removeAllocationRule = Effect.fn(
-        "RecurringService.removeAllocationRule",
-      )(function* (userId: UserId, id: AllocationRuleId) {
-        if (!(yield* allocationRules.remove(userId, id))) {
-          return yield* new AllocationRuleNotFound({ id });
-        }
-      });
-
-      // ---- applying ----------------------------------------------------------
-
-      /** The active rules that have not been applied to the stretch yet. */
-      const open = Effect.fn("RecurringService.open")(function* (
-        userId: UserId,
-        from: string,
-      ) {
-        const [incomeList, allocationList, expenseList] = yield* Effect.all([
-          incomeRules.list(userId),
-          allocationRules.list(userId),
-          repo.list(userId),
-        ]);
-        // oldest first, so the entries come out in the order they were made
-        const active = <A extends { readonly active: boolean }>(
-          rules: ReadonlyArray<A>,
-        ) => rules.filter((rule) => rule.active).reverse();
-        const incomeActive = active(incomeList);
-        const allocationActive = active(allocationList);
-        const expenseActive = active(expenseList);
-        const [incomeDone, allocationDone, expenseDone] = yield* Effect.all([
-          incomes.appliedRuleIds(
-            incomeActive.map((rule) => rule.id),
-            from,
-          ),
-          envelopes.appliedRuleIds(
-            allocationActive.map((rule) => rule.id),
-            from,
-          ),
-          expenses.appliedRecurringIds(
-            expenseActive.map((rule) => rule.id),
-            from,
-          ),
-        ]);
-        return {
-          incomes: incomeActive.filter((rule) => !incomeDone.has(rule.id)),
-          allocations: allocationActive.filter(
-            (rule) => !allocationDone.has(rule.id),
-          ),
-          expenses: expenseActive.filter((rule) => !expenseDone.has(rule.id)),
-        };
-      });
-
-      const pending = Effect.fn("RecurringService.pending")(function* (
-        userId: UserId,
-        { from }: ApplyRecurring,
-      ) {
-        const todo = yield* open(userId, from);
-        return {
-          incomes: todo.incomes.length,
-          allocations: todo.allocations.length,
-          expenses: todo.expenses.length,
-          skipped: 0,
-        };
-      });
-
-      const apply = Effect.fn("RecurringService.apply")(function* (
-        userId: UserId,
-        { from, to }: ApplyRecurring,
-      ) {
-        const now = yield* DateTime.now;
-        const today = DateTime.formatIso(now).slice(0, 10);
-        // an expense is dated today when today is in the stretch, else its first day
-        const spentAt =
-          from <= today && today <= to
-            ? now
-            : DateTime.makeUnsafe(`${from}T00:00:00Z`);
-
-        // All or nothing: a failure half way must not leave a partial apply.
-        return yield* Effect.gen(function* () {
-          // One apply per user and stretch at a time. A second, concurrent call
-          // waits here and then finds nothing left to add, instead of failing
-          // on the unique indexes.
-          yield* sql`SELECT pg_advisory_xact_lock(hashtext(${`${userId}/${from}`}))`;
-
-          const todo = yield* open(userId, from);
-          const link = (ruleId: string) => ({ ruleId, month: from });
-
-          // money first, so what the allocations take is there
-          for (const rule of todo.incomes) {
-            yield* incomes.createFromRule(
-              userId,
-              {
-                amountMinor: rule.amountMinor,
-                receivedOn: dayIn(from, to, rule.dayOfMonth),
-                note: rule.note,
-              },
-              link(rule.id),
-            );
-          }
-
-          // top-level envelopes first: a sub-envelope is funded from what the
-          // same user put into its parent, which may be a rule of this very apply
-          const parentOf = new Map(
-            (yield* envelopes.list(userId)).map((e) => [e.id, e.parentId]),
-          );
-          const byDepth = [...todo.allocations].sort(
-            (a, b) =>
-              Number(parentOf.get(a.envelopeId) != null) -
-              Number(parentOf.get(b.envelopeId) != null),
-          );
-
-          let allocations = 0;
-          let skipped = 0;
-          for (const rule of byDepth) {
-            const made = yield* envelopes
-              .createAllocation(
-                userId,
-                {
-                  envelopeId: rule.envelopeId,
-                  amountMinor: rule.amountMinor,
-                  madeOn: dayIn(from, to, rule.dayOfMonth),
-                  note: rule.note,
-                },
-                link(rule.id),
-              )
-              .pipe(
-                // the envelope does not have the money or is not the user's now
-                Effect.catchTags({
-                  NotEnoughMoney: () => Effect.succeed(undefined),
-                  EnvelopeNotFound: () => Effect.succeed(undefined),
-                }),
-              );
-            if (made === undefined) skipped++;
-            else allocations++;
-          }
-
-          let spentCount = 0;
-          for (const rule of todo.expenses) {
-            const created = yield* expenses
-              .createFromRule(userId, {
-                envelopeId: rule.envelopeId,
-                amountMinor: rule.amountMinor,
-                spentAt,
-                note: rule.note,
-                recurringId: rule.id,
-                recurringMonth: from,
-              })
-              .pipe(
-                // the user cannot see the envelope any more: nothing to add
-                Effect.catchTag("EnvelopeNotFound", () =>
-                  Effect.succeed(undefined),
-                ),
-              );
-            if (created !== undefined) spentCount++;
-          }
-          return {
-            incomes: todo.incomes.length,
-            allocations,
-            expenses: spentCount,
-            skipped,
-          };
-        }).pipe(sql.withTransaction, Effect.orDie);
-      });
-
-      return RecurringService.of({
-        list: repo.list,
-        create,
-        update,
-        remove,
-        listIncomes: incomeRules.list,
-        createIncome,
-        updateIncome,
-        removeIncome,
-        listAllocationRules: allocationRules.list,
-        createAllocationRule,
-        updateAllocationRule,
-        removeAllocationRule,
-        pending,
-        apply,
-      });
+      yield* store.insertRule(id, fields);
+      if (fields.householdId !== null) yield* refreshPlans(fields.householdId);
     }),
   );
-}
+  const saved = yield* store.ruleById(id);
+  if (saved === undefined) return yield* Effect.die("rule vanished");
+  return ruleJson(saved);
+});
+
+export const update = Effect.fn("recurring.update")(function* (
+  userId: UserId,
+  id: string,
+  input: SaveRule,
+) {
+  const rule = yield* ruleFor(userId, id, true);
+  // the author stays who made it
+  const fields = {
+    ...(yield* fieldsOf(userId, input)),
+    kind: rule.kind,
+    userId: rule.userId,
+  };
+  yield* inTx(
+    [
+      ...keysOf(fields, userId),
+      ...(rule.householdId === null ? [] : [householdKey(rule.householdId)]),
+    ],
+    Effect.gen(function* () {
+      yield* store.updateRule(id, fields);
+      if (rule.householdId !== null) yield* refreshPlans(rule.householdId);
+      if (
+        fields.householdId !== null &&
+        fields.householdId !== rule.householdId
+      )
+        yield* refreshPlans(fields.householdId);
+    }),
+  );
+  const saved = yield* store.ruleById(id);
+  if (saved === undefined) return yield* Effect.die("rule vanished");
+  return ruleJson(saved);
+});
+
+/** What the rule made stays. */
+export const remove = Effect.fn("recurring.remove")(function* (
+  userId: UserId,
+  id: string,
+) {
+  const rule = yield* ruleFor(userId, id, true);
+  yield* inTx(
+    keysOf(rule, userId),
+    Effect.gen(function* () {
+      yield* store.deleteRule(id);
+      if (rule.householdId !== null) yield* refreshPlans(rule.householdId);
+    }),
+  );
+});
+
+/** The next occurrence not dealt with yet, within a year. */
+const nextDay = Effect.fn("recurring.nextDay")(function* (
+  rule: RuleRow,
+  from: string,
+  to: string,
+) {
+  return (yield* pendingDays(rule, to, from))[0];
+});
+
+/** Applies a rule early (F25, F26): its next occurrence, now. */
+export const apply = Effect.fn("recurring.apply")(function* (
+  userId: UserId,
+  id: string,
+  amountMinor: number | null,
+) {
+  const rule = yield* ruleFor(userId, id, false);
+  const user = yield* userOf(userId);
+  // it goes when its income goes
+  if (rule.incomeRuleId !== null) return { applied: 0, todo: 0 };
+  return yield* inTx(
+    [
+      ...keysOf(rule, userId),
+      ...(rule.kind === "income" ? yield* linkedKeys(rule.id) : []),
+    ],
+    Effect.gen(function* () {
+      if (rule.kind === "income") {
+        const today = walletToday();
+        const day = yield* nextDay(rule, rule.startsOn, addDays(today, 400));
+        if (day === undefined) return { applied: 0, todo: 0 };
+        const estimated = rule.estimated && amountMinor === null;
+        yield* addRuleIncome(
+          rule,
+          day,
+          amountMinor ?? rule.amountMinor,
+          estimated,
+        );
+        return { applied: 1, todo: 0 };
+      }
+      if (rule.householdId === null) return { applied: 0, todo: 0 };
+      const h = yield* store.householdById(rule.householdId);
+      if (h === undefined) return { applied: 0, todo: 0 };
+      if (rule.kind === "transfer") {
+        const day = yield* nextDay(
+          rule,
+          rule.startsOn,
+          addDays(todayIn(h.timeZone), 400),
+        );
+        if (day === undefined) return { applied: 0, todo: 0 };
+        const outcome = yield* runTransfer(
+          rule,
+          user,
+          day,
+          amountMinor ?? rule.amountMinor,
+        );
+        return outcome === "done"
+          ? { applied: 1, todo: 0 }
+          : { applied: 0, todo: 1 };
+      }
+      const { current } = yield* openOf(h.id);
+      const day = yield* nextDay(rule, current.startsOn, current.endsOn);
+      if (day === undefined) return { applied: 0, todo: 0 };
+      const spentAt =
+        day <= todayIn(h.timeZone) ? instantOn(day, h.timeZone) : new Date();
+      const outcome = yield* runExpense(
+        h,
+        amountMinor === null
+          ? rule
+          : { ...rule, amountMinor, estimated: false },
+        day,
+        spentAt,
+      );
+      return outcome === "done"
+        ? { applied: 1, todo: 0 }
+        : { applied: 0, todo: 1 };
+    }),
+  );
+});
+
+/** Every expense rule of a household, for what is left of the current period. */
+export const applyAll = Effect.fn("recurring.applyAll")(function* (
+  userId: UserId,
+  householdId: string,
+) {
+  const { household } = yield* householdFor(userId, householdId);
+  return yield* inTx(
+    [householdKey(householdId)],
+    Effect.gen(function* () {
+      const { current } = yield* openOf(householdId);
+      const today = todayIn(household.timeZone);
+      let applied = 0;
+      let todo = 0;
+      for (const rule of yield* store.activeExpenseRulesOf(householdId))
+        for (const day of yield* pendingDays(
+          rule,
+          current.endsOn,
+          current.startsOn,
+        )) {
+          const spentAt =
+            day <= today ? instantOn(day, household.timeZone) : new Date();
+          const outcome = yield* runExpense(household, rule, day, spentAt);
+          if (outcome === "done") applied++;
+          if (outcome === "todo") todo++;
+        }
+      return { applied, todo };
+    }),
+  );
+});

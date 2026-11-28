@@ -1,178 +1,139 @@
 import {
-  type CreateExpense,
-  type EnvelopeId,
-  type EnvelopeNotFound,
-  Expense,
-  type ExpenseId,
   ExpenseNotFound,
-  Forbidden,
-  type RecurringRuleId,
-  type UpdateExpense,
+  type SaveExpense,
   type UserId,
 } from "@bida/api-contract";
-import { Context, type DateTime, Effect, Layer, Option } from "effect";
-import { EnvelopesService } from "../envelopes/envelopes.module.ts";
-import { ExpensesRepository } from "./expenses.repository.ts";
+import { DateTime, Effect } from "effect";
+import {
+  addExpense,
+  deleteExpense,
+  type ExpenseInput,
+  expenseJson,
+  householdFor,
+  householdKey,
+  inTx,
+  store,
+  updateExpense,
+  walletKey,
+} from "../ledger/ledger.module.ts";
+
+const DEFAULT_LIMIT = 50;
+
+export const inputOf = (payload: SaveExpense): ExpenseInput => ({
+  envelopeId: payload.envelopeId,
+  amountMinor: payload.amountMinor,
+  spentAt: DateTime.toDateUtc(payload.spentAt),
+  title:
+    payload.title === null || payload.title.trim() === ""
+      ? null
+      : payload.title.trim(),
+  forWhom: payload.forWhom,
+  forWhomUserId: payload.forWhom === "member" ? payload.forWhomUserId : null,
+});
+
+type Result = {
+  expense: store.ExpenseRow;
+  transferredMinor: number;
+  raisedPlanMinor: number;
+  plansExceedBalance: boolean;
+};
+
+export const resultJson = (result: Result) => ({
+  ...result,
+  expense: expenseJson(result.expense),
+});
+
+/** F08: it has to fit the plan and the balance, or the user decides. */
+export const create = Effect.fn("expenses.create")(function* (
+  userId: UserId,
+  householdId: string,
+  payload: SaveExpense,
+) {
+  const { household, user } = yield* householdFor(userId, householdId);
+  const result = yield* inTx(
+    [householdKey(householdId), walletKey(userId)],
+    addExpense(household, user, inputOf(payload), payload.decision),
+  );
+  return resultJson(result);
+});
+
+const expenseFor = Effect.fn("expenses.expenseFor")(function* (
+  userId: UserId,
+  id: string,
+) {
+  const expense = yield* store.expenseById(id);
+  if (expense === undefined) return yield* new ExpenseNotFound({ id });
+  const found = yield* householdFor(userId, expense.householdId).pipe(
+    Effect.catchTag("HouseholdNotFound", () =>
+      Effect.fail(new ExpenseNotFound({ id })),
+    ),
+  );
+  return { ...found, expense };
+});
+
+export const get = Effect.fn("expenses.get")(function* (
+  userId: UserId,
+  id: string,
+) {
+  return expenseJson((yield* expenseFor(userId, id)).expense);
+});
+
+export const update = Effect.fn("expenses.update")(function* (
+  userId: UserId,
+  id: string,
+  payload: SaveExpense,
+) {
+  const { household, user, expense } = yield* expenseFor(userId, id);
+  const result = yield* inTx(
+    [householdKey(household.id), walletKey(userId)],
+    updateExpense(household, user, expense, inputOf(payload), payload.decision),
+  );
+  return resultJson(result);
+});
+
+export const remove = Effect.fn("expenses.remove")(function* (
+  userId: UserId,
+  id: string,
+) {
+  const { household, user, expense } = yield* expenseFor(userId, id);
+  yield* inTx(
+    [householdKey(household.id)],
+    deleteExpense(household, user, expense),
+  );
+});
 
 export interface ListExpenses {
-  readonly envelopeId?: EnvelopeId | undefined;
-  readonly from?: DateTime.Utc | undefined;
-  readonly to?: DateTime.Utc | undefined;
+  readonly householdId?: string | undefined;
+  readonly periodId?: string | undefined;
+  readonly envelopeId?: string | undefined;
+  readonly authorId?: string | undefined;
+  readonly forWhom?: string | undefined;
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
   readonly limit?: number | undefined;
   readonly offset?: number | undefined;
 }
 
-const DEFAULT_LIMIT = 50;
-
-/** Business rules for expenses. */
-export class ExpensesService extends Context.Service<
-  ExpensesService,
-  {
-    create(
-      userId: UserId,
-      input: CreateExpense,
-    ): Effect.Effect<Expense, EnvelopeNotFound>;
-    /** Adds the expense a recurring rule of the user produces. */
-    createFromRule(
-      userId: UserId,
-      input: CreateExpense & {
-        readonly recurringId: RecurringRuleId;
-        /** First day of the stretch the rule was applied to. */
-        readonly recurringMonth: string;
-      },
-    ): Effect.Effect<Expense, EnvelopeNotFound>;
-    /** Of the rules, those that already produced an expense for the stretch. */
-    appliedRecurringIds(
-      ruleIds: ReadonlyArray<RecurringRuleId>,
-      recurringMonth: string,
-    ): Effect.Effect<ReadonlySet<RecurringRuleId>>;
-    get(userId: UserId, id: ExpenseId): Effect.Effect<Expense, ExpenseNotFound>;
-    update(
-      userId: UserId,
-      id: ExpenseId,
-      input: UpdateExpense,
-    ): Effect.Effect<Expense, ExpenseNotFound | EnvelopeNotFound | Forbidden>;
-    remove(
-      userId: UserId,
-      id: ExpenseId,
-    ): Effect.Effect<void, ExpenseNotFound | Forbidden>;
-    list(
-      userId: UserId,
-      filter: ListExpenses,
-    ): Effect.Effect<ReadonlyArray<Expense>, EnvelopeNotFound>;
-  }
->()("bida/expenses/ExpensesService") {
-  static readonly layer = Layer.effect(
-    ExpensesService,
-    Effect.gen(function* () {
-      const repo = yield* ExpensesRepository;
-      const envelopes = yield* EnvelopesService;
-
-      const insert = Effect.fn("ExpensesService.insert")(function* (
-        userId: UserId,
-        input: CreateExpense,
-        recurringId: RecurringRuleId | null,
-        recurringMonth: string | null,
-      ) {
-        const { envelope } = yield* envelopes.access(userId, input.envelopeId);
-        const row = yield* Expense.insert
-          .makeEffect({
-            envelopeId: envelope.id,
-            createdBy: userId,
-            amountMinor: input.amountMinor,
-            spentAt: input.spentAt,
-            note: input.note,
-            recurringId,
-          })
-          .pipe(Effect.orDie);
-        return yield* repo.insert(row, recurringMonth);
-      });
-
-      const create = (userId: UserId, input: CreateExpense) =>
-        insert(userId, input, null, null);
-
-      const createFromRule = (
-        userId: UserId,
-        input: CreateExpense & {
-          readonly recurringId: RecurringRuleId;
-          readonly recurringMonth: string;
-        },
-      ) => insert(userId, input, input.recurringId, input.recurringMonth);
-
-      /** The expense, when the user can see the envelope it is in. */
-      const visible = Effect.fn("ExpensesService.visible")(function* (
-        userId: UserId,
-        id: ExpenseId,
-      ) {
-        const found = yield* repo.findById(id);
-        if (Option.isNone(found)) return yield* new ExpenseNotFound({ id });
-        const access = yield* envelopes
-          .access(userId, found.value.envelopeId)
-          .pipe(Effect.mapError(() => new ExpenseNotFound({ id })));
-        return { expense: found.value, role: access.role };
-      });
-
-      const get = (userId: UserId, id: ExpenseId) =>
-        Effect.map(visible(userId, id), ({ expense }) => expense);
-
-      // the author and the owner of the envelope may change an expense
-      const mayChange = (
-        userId: UserId,
-        found: { expense: Expense; role: "owner" | "member" },
-      ) => found.expense.createdBy === userId || found.role === "owner";
-
-      const update = Effect.fn("ExpensesService.update")(function* (
-        userId: UserId,
-        id: ExpenseId,
-        input: UpdateExpense,
-      ) {
-        const found = yield* visible(userId, id);
-        if (!mayChange(userId, found)) return yield* new Forbidden();
-        yield* envelopes.access(userId, input.envelopeId);
-        const updated = yield* repo.update(id, {
-          envelopeId: input.envelopeId,
-          amountMinor: input.amountMinor,
-          spentAt: input.spentAt,
-          note: input.note,
-        });
-        return yield* Option.match(updated, {
-          onNone: () => Effect.fail(new ExpenseNotFound({ id })),
-          onSome: Effect.succeed,
-        });
-      });
-
-      const remove = Effect.fn("ExpensesService.remove")(function* (
-        userId: UserId,
-        id: ExpenseId,
-      ) {
-        const found = yield* visible(userId, id);
-        if (!mayChange(userId, found)) return yield* new Forbidden();
-        yield* repo.remove(id);
-      });
-
-      const list = Effect.fn("ExpensesService.list")(function* (
-        userId: UserId,
-        filter: ListExpenses,
-      ) {
-        const envelopeIds = yield* envelopes.scope(userId, filter.envelopeId);
-        return yield* repo.list({
-          envelopeIds,
-          from: filter.from,
-          to: filter.to,
-          limit: filter.limit ?? DEFAULT_LIMIT,
-          offset: filter.offset ?? 0,
-        });
-      });
-
-      return ExpensesService.of({
-        create,
-        createFromRule,
-        appliedRecurringIds: repo.appliedRecurringIds,
-        get,
-        update,
-        remove,
-        list,
-      });
-    }),
-  );
-}
+/** F10: newest first, over the user's households. */
+export const list = Effect.fn("expenses.list")(function* (
+  userId: UserId,
+  filter: ListExpenses,
+) {
+  const mine = (yield* store.householdsOf(userId)).map((h) => h.id);
+  const householdIds =
+    filter.householdId === undefined
+      ? mine
+      : mine.filter((id) => id === filter.householdId);
+  const rows = yield* store.listExpenses({
+    householdIds,
+    periodId: filter.periodId,
+    envelopeId: filter.envelopeId,
+    authorId: filter.authorId,
+    forWhom: filter.forWhom,
+    from: filter.from,
+    to: filter.to,
+    limit: filter.limit ?? DEFAULT_LIMIT,
+    offset: filter.offset ?? 0,
+  });
+  return rows.map(expenseJson);
+});

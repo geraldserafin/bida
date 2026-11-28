@@ -1,343 +1,248 @@
 import {
-  Allocation,
-  type AllocationId,
-  AllocationNotFound,
-  type CreateAllocation,
-  type CreateEnvelope,
-  Envelope,
-  type EnvelopeId,
+  DuplicateEnvelopeName,
+  EnvelopeHasExpenses,
   EnvelopeNotFound,
-  Forbidden,
-  NotEnoughMoney,
-  ParentMustBeTopLevel,
-  type UpdateAllocation,
-  type UpdateEnvelope,
+  LastEnvelope,
+  type SaveEnvelope,
   type UserId,
 } from "@bida/api-contract";
-import { Context, Effect, Layer, Option } from "effect";
-import { SqlClient } from "effect/sql";
+import { Effect } from "effect";
+import type {
+  EnvelopeRow,
+  HouseholdRow,
+  UserRow,
+} from "../ledger/ledger.module.ts";
 import {
-  type AllocationFilter,
-  EnvelopesRepository,
-  type MemberRole,
-} from "./envelopes.repository.ts";
+  bankOf,
+  envelopeJson,
+  householdFor,
+  householdKey,
+  inTx,
+  logChange,
+  openOf,
+  periodFor,
+  periodSummary,
+  refreshPlans,
+  setPlanTotal,
+  spentFrom,
+  store,
+} from "../ledger/ledger.module.ts";
 
-/** An envelope with what the user may do with it. */
-export interface EnvelopeAccess {
-  readonly envelope: Envelope;
-  readonly role: MemberRole;
-}
+export const list = Effect.fn("envelopes.list")(function* (
+  userId: UserId,
+  householdId: string,
+) {
+  yield* householdFor(userId, householdId);
+  return (yield* store.envelopesOf(householdId)).map(envelopeJson);
+});
 
-export interface ListAllocations {
-  readonly envelopeId?: EnvelopeId | undefined;
-  readonly from?: string | undefined;
-  readonly to?: string | undefined;
-}
+const uniqueName = Effect.fn("envelopes.uniqueName")(function* (
+  householdId: string,
+  name: string,
+  exceptId?: string,
+) {
+  const taken = yield* store.envelopeNamed(householdId, name);
+  if (taken !== undefined && taken.id !== exceptId)
+    return yield* new DuplicateEnvelopeName({ name });
+});
 
-/** Business rules for envelopes and for the money put into them. */
-export class EnvelopesService extends Context.Service<
-  EnvelopesService,
-  {
-    list(userId: UserId): Effect.Effect<ReadonlyArray<Envelope>>;
-    get(
-      userId: UserId,
-      id: EnvelopeId,
-    ): Effect.Effect<Envelope, EnvelopeNotFound>;
-    /** The envelope and the role of the user in it; 404 when they cannot see it. */
-    access(
-      userId: UserId,
-      id: EnvelopeId,
-    ): Effect.Effect<EnvelopeAccess, EnvelopeNotFound>;
-    /**
-     * The envelopes that make up what the user asks about: the one they name
-     * with its sub-envelopes, or every envelope they can see.
-     */
-    scope(
-      userId: UserId,
-      envelopeId: EnvelopeId | undefined,
-    ): Effect.Effect<ReadonlyArray<EnvelopeId>, EnvelopeNotFound>;
-    create(
-      userId: UserId,
-      input: CreateEnvelope,
-    ): Effect.Effect<
-      Envelope,
-      EnvelopeNotFound | ParentMustBeTopLevel | Forbidden
-    >;
-    update(
-      userId: UserId,
-      id: EnvelopeId,
-      input: UpdateEnvelope,
-    ): Effect.Effect<Envelope, EnvelopeNotFound | Forbidden>;
-    remove(
-      userId: UserId,
-      id: EnvelopeId,
-    ): Effect.Effect<void, EnvelopeNotFound | Forbidden>;
+/** Any member of the household (F12); every change goes to the log. */
+const envelopeFor = Effect.fn("envelopes.envelopeFor")(function* (
+  userId: UserId,
+  envelopeId: string,
+) {
+  const envelope = yield* store.envelopeById(envelopeId);
+  if (envelope === undefined)
+    return yield* new EnvelopeNotFound({ id: envelopeId });
+  const found = yield* householdFor(userId, envelope.householdId).pipe(
+    Effect.catchTag("HouseholdNotFound", () =>
+      Effect.fail(new EnvelopeNotFound({ id: envelopeId })),
+    ),
+  );
+  return { ...found, envelope };
+});
 
-    listAllocations(
-      userId: UserId,
-      filter: ListAllocations,
-    ): Effect.Effect<ReadonlyArray<Allocation>, EnvelopeNotFound>;
-    /**
-     * `rule` says which allocation rule made it and for which stretch (its
-     * first day), when an allocation rule did.
-     */
-    createAllocation(
-      userId: UserId,
-      input: CreateAllocation,
-      rule?: { readonly ruleId: string; readonly month: string },
-    ): Effect.Effect<Allocation, EnvelopeNotFound | NotEnoughMoney>;
-    /** Of the rules, those that already made an allocation for the stretch. */
-    appliedRuleIds(
-      ruleIds: ReadonlyArray<string>,
-      month: string,
-    ): Effect.Effect<ReadonlySet<string>>;
-    updateAllocation(
-      userId: UserId,
-      id: AllocationId,
-      input: UpdateAllocation,
-    ): Effect.Effect<Allocation, AllocationNotFound | NotEnoughMoney>;
-    removeAllocation(
-      userId: UserId,
-      id: AllocationId,
-    ): Effect.Effect<void, AllocationNotFound | NotEnoughMoney>;
-  }
->()("bida/envelopes/EnvelopesService") {
-  static readonly layer = Layer.effect(
-    EnvelopesService,
+const log = Effect.fn("envelopes.log")(function* (
+  h: HouseholdRow,
+  user: UserRow,
+  action: string,
+  envelope: EnvelopeRow,
+  summary: string,
+  before: unknown = null,
+  after: unknown = null,
+) {
+  const { current } = yield* openOf(h.id);
+  yield* logChange(
+    h,
+    current.id,
+    user,
+    action,
+    envelope.id,
+    summary,
+    before,
+    after,
+  );
+});
+
+export const create = Effect.fn("envelopes.create")(function* (
+  userId: UserId,
+  householdId: string,
+  input: SaveEnvelope,
+) {
+  const { household, user } = yield* householdFor(userId, householdId);
+  const name = input.name.trim();
+  return yield* inTx(
+    [householdKey(householdId)],
     Effect.gen(function* () {
-      const repo = yield* EnvelopesRepository;
-      const sql = yield* SqlClient.SqlClient;
-
-      const list = repo.listFor;
-
-      const access = Effect.fn("EnvelopesService.access")(function* (
-        userId: UserId,
-        id: EnvelopeId,
-      ) {
-        const envelope = yield* repo.findFor(userId, id);
-        const role = yield* repo.roleOf(userId, id);
-        if (Option.isNone(envelope) || Option.isNone(role)) {
-          return yield* new EnvelopeNotFound({ id });
-        }
-        return { envelope: envelope.value, role: role.value };
+      yield* uniqueName(householdId, name);
+      const all = yield* store.envelopesOf(householdId);
+      const id = crypto.randomUUID();
+      yield* store.insertEnvelope({
+        id,
+        householdId,
+        name,
+        color: input.color,
+        icon: input.icon,
+        position: all.reduce((max, e) => Math.max(max, e.position + 1), 0),
       });
-
-      const get = (userId: UserId, id: EnvelopeId) =>
-        Effect.map(access(userId, id), (found) => found.envelope);
-
-      const scope = Effect.fn("EnvelopesService.scope")(function* (
-        userId: UserId,
-        envelopeId: EnvelopeId | undefined,
-      ) {
-        if (envelopeId === undefined) {
-          return (yield* repo.listFor(userId)).map((e) => e.id);
-        }
-        const { envelope } = yield* access(userId, envelopeId);
-        return envelope.parentId === null
-          ? [envelope.id, ...(yield* repo.childIds(envelope.id))]
-          : [envelope.id];
-      });
-
-      const create = Effect.fn("EnvelopesService.create")(function* (
-        userId: UserId,
-        input: CreateEnvelope,
-      ) {
-        if (input.parentId !== null) {
-          const parent = yield* access(userId, input.parentId);
-          if (parent.envelope.parentId !== null) {
-            return yield* new ParentMustBeTopLevel({
-              parentId: input.parentId,
-            });
-          }
-          if (parent.role !== "owner") return yield* new Forbidden();
-        }
-        const row = yield* Envelope.insert
-          .makeEffect({ ...input, ownerId: userId })
-          .pipe(Effect.orDie);
-        return yield* Effect.gen(function* () {
-          const created = yield* repo.insert(row);
-          if (created.parentId === null) {
-            yield* repo.addMember(created.id, userId, "owner");
-          }
-          return created;
-        }).pipe(sql.withTransaction, Effect.orDie);
-      });
-
-      const update = Effect.fn("EnvelopesService.update")(function* (
-        userId: UserId,
-        id: EnvelopeId,
-        input: UpdateEnvelope,
-      ) {
-        const { role } = yield* access(userId, id);
-        if (role !== "owner") return yield* new Forbidden();
-        const updated = yield* repo.update(id, input);
-        return yield* Option.match(updated, {
-          onNone: () => Effect.fail(new EnvelopeNotFound({ id })),
-          onSome: Effect.succeed,
-        });
-      });
-
-      const remove = Effect.fn("EnvelopesService.remove")(function* (
-        userId: UserId,
-        id: EnvelopeId,
-      ) {
-        const { role } = yield* access(userId, id);
-        if (role !== "owner") return yield* new Forbidden();
-        yield* repo.remove(id);
-      });
-
-      const listAllocations = Effect.fn("EnvelopesService.listAllocations")(
-        function* (userId: UserId, filter: ListAllocations) {
-          const envelopeIds = yield* scope(userId, filter.envelopeId);
-          const query: AllocationFilter = {
-            envelopeIds,
-            from: filter.from,
-            to: filter.to,
-          };
-          return yield* repo.listAllocations(query);
-        },
+      const envelope = yield* store.envelopeById(id);
+      if (envelope === undefined) return yield* Effect.die("envelope vanished");
+      yield* refreshPlans(householdId);
+      yield* log(
+        household,
+        user,
+        "envelope.create",
+        envelope,
+        `Nowa koperta „${name}”`,
       );
-
-      /**
-       * Refuses a change of `delta` to the money the user put into the
-       * envelope when it would take out more than there is:
-       *
-       *  - from a top-level envelope: more than the user has not assigned to
-       *  its sub-envelopes yet, or more than is free in it;
-       *  - into a sub-envelope: more than the user put into its parent and has
-       *    not assigned yet;
-       *  - out of a sub-envelope: more than the user assigned to it or than
-       *    it has left.
-       *
-       * Taking money into a top-level envelope never fails: the pool of the
-       * user may go below zero.
-       */
-      const checkChange = Effect.fn("EnvelopesService.checkChange")(function* (
-        userId: UserId,
-        envelope: Envelope,
-        delta: number,
-      ) {
-        if (delta === 0) return;
-        if (envelope.parentId === null) {
-          if (delta > 0) return;
-          const own = yield* repo.totals(envelope.id, userId);
-          const kids = yield* repo.childTotals(envelope.id, userId);
-          const available = Math.min(
-            own.allocatedByUser - kids.allocatedByUser,
-            own.allocated - kids.allocated - own.spent,
-          );
-          if (-delta > available) {
-            return yield* new NotEnoughMoney({
-              envelopeId: envelope.id,
-              availableMinor: Math.max(0, available),
-            });
-          }
-          return;
-        }
-        if (delta > 0) {
-          const parent = yield* repo.totals(envelope.parentId, userId);
-          const kids = yield* repo.childTotals(envelope.parentId, userId);
-          const unassigned = parent.allocatedByUser - kids.allocatedByUser;
-          if (delta > unassigned) {
-            return yield* new NotEnoughMoney({
-              envelopeId: envelope.parentId,
-              availableMinor: Math.max(0, unassigned),
-            });
-          }
-          return;
-        }
-        const own = yield* repo.totals(envelope.id, userId);
-        const available = Math.min(
-          own.allocatedByUser,
-          own.allocated - own.spent,
-        );
-        if (-delta > available) {
-          return yield* new NotEnoughMoney({
-            envelopeId: envelope.id,
-            availableMinor: Math.max(0, available),
-          });
-        }
-      });
-
-      const topLevelOf = (envelope: Envelope): EnvelopeId =>
-        envelope.parentId ?? envelope.id;
-
-      const createAllocation = Effect.fn("EnvelopesService.createAllocation")(
-        function* (
-          userId: UserId,
-          input: CreateAllocation,
-          rule?: { readonly ruleId: string; readonly month: string },
-        ) {
-          const { envelope } = yield* access(userId, input.envelopeId);
-          const row = yield* Allocation.insert
-            .makeEffect({ ...input, userId })
-            .pipe(Effect.orDie);
-          return yield* Effect.gen(function* () {
-            yield* repo.lock(topLevelOf(envelope));
-            yield* checkChange(userId, envelope, input.amountMinor);
-            return yield* repo.insertAllocation(row, rule);
-          }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die));
-        },
-      );
-
-      const ownAllocation = Effect.fn("EnvelopesService.ownAllocation")(
-        function* (userId: UserId, id: AllocationId) {
-          const found = yield* repo.findOwnAllocation(userId, id);
-          if (Option.isNone(found))
-            return yield* new AllocationNotFound({ id });
-          // the allocation is the user's own, so the envelope is visible to them
-          const envelope = yield* repo.findFor(userId, found.value.envelopeId);
-          if (Option.isNone(envelope)) {
-            return yield* new AllocationNotFound({ id });
-          }
-          return { allocation: found.value, envelope: envelope.value };
-        },
-      );
-
-      const updateAllocation = Effect.fn("EnvelopesService.updateAllocation")(
-        function* (userId: UserId, id: AllocationId, input: UpdateAllocation) {
-          return yield* Effect.gen(function* () {
-            const { allocation, envelope } = yield* ownAllocation(userId, id);
-            yield* repo.lock(topLevelOf(envelope));
-            yield* checkChange(
-              userId,
-              envelope,
-              input.amountMinor - allocation.amountMinor,
-            );
-            const updated = yield* repo.updateAllocation(id, input);
-            return yield* Option.match(updated, {
-              onNone: () => Effect.fail(new AllocationNotFound({ id })),
-              onSome: Effect.succeed,
-            });
-          }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die));
-        },
-      );
-
-      const removeAllocation = Effect.fn("EnvelopesService.removeAllocation")(
-        function* (userId: UserId, id: AllocationId) {
-          yield* Effect.gen(function* () {
-            const { allocation, envelope } = yield* ownAllocation(userId, id);
-            yield* repo.lock(topLevelOf(envelope));
-            yield* checkChange(userId, envelope, -allocation.amountMinor);
-            yield* repo.removeAllocation(id);
-          }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die));
-        },
-      );
-
-      return EnvelopesService.of({
-        list,
-        get,
-        access,
-        scope,
-        create,
-        update,
-        remove,
-        listAllocations,
-        createAllocation,
-        appliedRuleIds: repo.appliedRuleIds,
-        updateAllocation,
-        removeAllocation,
-      });
+      return envelopeJson(envelope);
     }),
   );
-}
+});
+
+export const update = Effect.fn("envelopes.update")(function* (
+  userId: UserId,
+  envelopeId: string,
+  input: SaveEnvelope,
+) {
+  const { household, user, envelope } = yield* envelopeFor(userId, envelopeId);
+  const name = input.name.trim();
+  return yield* inTx(
+    [householdKey(household.id)],
+    Effect.gen(function* () {
+      yield* uniqueName(household.id, name, envelopeId);
+      yield* store.updateEnvelope(envelopeId, { ...input, name });
+      yield* log(
+        household,
+        user,
+        "envelope.update",
+        envelope,
+        `Koperta „${envelope.name}” → „${name}”`,
+        { name: envelope.name, color: envelope.color, icon: envelope.icon },
+        { name, color: input.color, icon: input.icon },
+      );
+      const saved = yield* store.envelopeById(envelopeId);
+      if (saved === undefined) return yield* Effect.die("envelope vanished");
+      return envelopeJson(saved);
+    }),
+  );
+});
+
+const lastActive = Effect.fn("envelopes.lastActive")(function* (
+  h: HouseholdRow,
+  envelope: EnvelopeRow,
+) {
+  const active = (yield* store.envelopesOf(h.id)).filter(
+    (e) => e.archivedAt === null,
+  );
+  if (envelope.archivedAt === null && active.length <= 1)
+    return yield* new LastEnvelope();
+});
+
+/** Only an envelope without expenses goes; the others are archived. */
+export const remove = Effect.fn("envelopes.remove")(function* (
+  userId: UserId,
+  envelopeId: string,
+) {
+  const { household, user, envelope } = yield* envelopeFor(userId, envelopeId);
+  yield* inTx(
+    [householdKey(household.id)],
+    Effect.gen(function* () {
+      if (yield* store.envelopeHasExpenses(envelopeId))
+        return yield* new EnvelopeHasExpenses({ id: envelopeId });
+      yield* lastActive(household, envelope);
+      const plans: Array<store.PlanRow> = [];
+      for (const period of yield* store.openPeriodsOf(household.id))
+        plans.push(
+          ...(yield* store.plansOf(period.id)).filter(
+            (p) => p.envelopeId === envelopeId,
+          ),
+        );
+      yield* log(
+        household,
+        user,
+        "envelope.delete",
+        envelope,
+        `Usunięto kopertę „${envelope.name}”`,
+        { envelope, plans },
+      );
+      yield* store.deleteEnvelope(envelopeId);
+    }),
+  );
+});
+
+/**
+ * Archiving keeps the expenses; the plans in the open periods drop to what
+ * was spent, so the money they held is free again.
+ */
+export const archive = Effect.fn("envelopes.archive")(function* (
+  userId: UserId,
+  envelopeId: string,
+  archived: boolean,
+) {
+  const { household, user, envelope } = yield* envelopeFor(userId, envelopeId);
+  return yield* inTx(
+    [householdKey(household.id)],
+    Effect.gen(function* () {
+      if (archived) {
+        yield* lastActive(household, envelope);
+        for (const period of yield* store.openPeriodsOf(household.id)) {
+          const bank = yield* bankOf(period);
+          const row = bank.plans.find((p) => p.envelopeId === envelopeId);
+          if (row === undefined) continue;
+          const spent = spentFrom(bank.ledger, envelopeId);
+          yield* store.upsertPlan({
+            ...row,
+            manualMinor: spent - row.recurringMinor,
+          });
+        }
+      }
+      yield* store.setArchived(envelopeId, archived);
+      yield* log(
+        household,
+        user,
+        archived ? "envelope.archive" : "envelope.unarchive",
+        envelope,
+        `${archived ? "Zarchiwizowano" : "Przywrócono"} kopertę „${envelope.name}”`,
+      );
+      const saved = yield* store.envelopeById(envelopeId);
+      if (saved === undefined) return yield* Effect.die("envelope vanished");
+      return envelopeJson(saved);
+    }),
+  );
+});
+
+/** F19: any member, in an open period, not below what was spent. */
+export const setPlan = Effect.fn("envelopes.setPlan")(function* (
+  userId: UserId,
+  periodId: string,
+  envelopeId: string,
+  amountMinor: number,
+) {
+  const { household, period, user } = yield* periodFor(userId, periodId);
+  yield* inTx(
+    [householdKey(household.id)],
+    setPlanTotal(household, period, envelopeId, amountMinor, user),
+  );
+  return yield* periodSummary(household, period);
+});

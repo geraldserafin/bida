@@ -1,20 +1,21 @@
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/google_sign_in.dart';
-import '../../data/planner_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/auth_service.dart';
 
 import '../../state/app_settings.dart';
 import '../../state/auth_state.dart';
-import '../../state/planner_state.dart';
-import '../../util/api_errors.dart';
-import '../../util/csv_save.dart';
-import '../envelopes/envelopes_screen.dart';
-import '../incomes/incomes_screen.dart';
+import '../../state/budget_state.dart';
+import '../../theme/app_theme.dart';
+import '../../util/money_steps.dart';
+import '../../widgets/pill_chip.dart';
+import '../../widgets/screen_header.dart';
+import '../../widgets/surface_card.dart';
+import '../../widgets/toggle_switch.dart';
+import '../wallet/wallet_screen.dart';
 
 /// App settings: general, appearance, security, data.
 class SettingsScreen extends StatefulWidget {
@@ -87,52 +88,125 @@ class _SettingsScreenState extends State<SettingsScreen> {
     builder: (_) => const _PinSetupDialog(),
   );
 
-  // ---- data -----------------------------------------------------------------
+  // ---- the dashboard and the account -----------------------------------------
 
-  static const _csvTypeGroup = XTypeGroup(label: 'CSV', extensions: ['csv']);
-
-  Future<void> _exportCsv() async {
+  Future<void> _pickRange(AppSettings settings) async {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final repository = context.read<PlannerRepository>();
-
-    String? csv;
-    final fetched = await attempt(
-      context,
-      () async => csv = await repository.exportCsv(),
-    );
-    if (!fetched) return;
-
-    final path = await saveCsv(csv!);
-    if (path == null) return; // user cancelled the dialog
-    messenger.showSnackBar(SnackBar(content: Text(l10n.csvExported(path))));
-  }
-
-  Future<void> _pickFirstDay(AppSettings settings) async {
-    final l10n = AppLocalizations.of(context);
-    final day = await showDialog<int>(
+    final state = context.read<BudgetState>();
+    final range = await showDialog<DashboardRange>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: Text(l10n.firstDayOfMonth),
+        title: Text(l10n.dashboardShows),
         children: [
-          SizedBox(
-            width: double.maxFinite,
-            height: 320,
-            child: RadioGroup<int>(
-              groupValue: settings.firstDayOfMonth,
-              onChanged: (v) => Navigator.of(ctx).pop(v),
-              child: ListView(
-                children: [
-                  for (var d = 1; d <= 28; d++)
-                    RadioListTile<int>(value: d, title: Text('$d')),
-                ],
-              ),
+          for (final r in DashboardRange.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(ctx).pop(r),
+              child: Text(_rangeLabel(l10n, r)),
             ),
+        ],
+      ),
+    );
+    if (range == null || !mounted) return;
+    DateTimeRange? custom;
+    if (range == DashboardRange.custom) {
+      final now = DateTime.now();
+      custom = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(2000),
+        lastDate: DateTime(now.year + 2),
+        initialDateRange: settings.customRange,
+      );
+      if (custom == null) return;
+    }
+    await settings.setDashboardRange(range, custom: custom);
+    await state.refresh();
+  }
+
+  String _rangeLabel(AppLocalizations l10n, DashboardRange r) => switch (r) {
+    DashboardRange.month => l10n.rangeMonth,
+    DashboardRange.period => l10n.rangePeriod,
+    DashboardRange.custom => l10n.rangeCustom,
+  };
+
+  Future<void> _setName() async {
+    final l10n = AppLocalizations.of(context);
+    final state = context.read<BudgetState>();
+    final name = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.yourName),
+        content: TextField(
+          controller: name,
+          autofocus: true,
+          decoration: InputDecoration(helperText: l10n.yourNameHint),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.save),
           ),
         ],
       ),
     );
-    if (day != null) await settings.setFirstDayOfMonth(day);
+    final text = name.text.trim();
+    name.dispose();
+    if (ok != true || !mounted) return;
+    await attemptMoney(
+      context,
+      () => state.change((repo) => repo.setName(text.isEmpty ? null : text)),
+    );
+  }
+
+  /// F04: confirmed by typing the address; refused while the user owes a
+  /// household.
+  Future<void> _deleteAccount() async {
+    final l10n = AppLocalizations.of(context);
+    final state = context.read<BudgetState>();
+    final auth = context.read<AuthState>();
+    final email = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.deleteAccount),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.deleteAccountBody),
+            TextField(
+              controller: email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: l10n.email),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.deleteAccount),
+          ),
+        ],
+      ),
+    );
+    final typed = email.text.trim();
+    email.dispose();
+    if (ok != true || !mounted) return;
+    final deleted = await attemptMoney(
+      context,
+      () => state.repository.deleteAccount(typed),
+    );
+    if (deleted) await auth.signOut();
   }
 
   Future<void> _signOut() async {
@@ -162,123 +236,77 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _importCsv() async {
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final repository = context.read<PlannerRepository>();
-    final planner = context.read<PlannerState>();
-
-    final file = await openFile(acceptedTypeGroups: const [_csvTypeGroup]);
-    if (file == null) return; // user cancelled the dialog
-    final csv = await file.readAsString();
-    if (!mounted) return;
-
-    ({int imported, int skipped})? result;
-    final imported = await attempt(
-      context,
-      () async => result = await repository.importCsv(csv),
-    );
-    if (!imported) return;
-
-    await planner.load();
-    final message =
-        l10n.importResult(result!.imported) +
-        (result!.skipped > 0 ? l10n.importSkipped(result!.skipped) : '');
-    messenger.showSnackBar(SnackBar(content: Text(message)));
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final settings = context.watch<AppSettings>();
+    final c = AppColors.of(context);
 
     if (_loading) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.settings)),
+        appBar: FormTopBar(title: l10n.settings),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settings)),
+      appBar: FormTopBar(title: l10n.settings),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          // ---- Appearance ----
-          _SectionHeader(l10n.appearance),
-          _Group(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.theme,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<ThemeMode>(
-                        segments: [
-                          ButtonSegment(
-                            value: ThemeMode.dark,
-                            label: Text(l10n.themeDark),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.light,
-                            label: Text(l10n.themeLight),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.system,
-                            label: Text(l10n.themeAuto),
-                          ),
-                        ],
-                        selected: {settings.themeMode},
-                        showSelectedIcon: false,
-                        onSelectionChanged: (s) =>
-                            settings.setThemeMode(s.first),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          // ---- Months ----
-          _SectionHeader(l10n.general),
-          _Group(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.calendar_month_outlined),
-                title: Text(l10n.firstDayOfMonth),
-                subtitle: Text(l10n.firstDayOfMonthHint),
-                trailing: Text(
-                  '${settings.firstDayOfMonth}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                onTap: () => _pickFirstDay(settings),
-              ),
-            ],
-          ),
-
           // ---- Account ----
           _SectionHeader(l10n.account),
           _Group(
             children: [
-              ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: Text(
-                  l10n.signedInAs(context.watch<AuthState>().email ?? ''),
+              _Row(
+                icon: Icons.person_outline,
+                title: context.watch<AuthState>().email ?? '',
+                subtitle: l10n.signedInLabel,
+              ),
+              _Row(
+                icon: Icons.badge_outlined,
+                title: l10n.yourName,
+                onTap: _setName,
+              ),
+              _Row(
+                icon: Icons.account_balance_wallet_outlined,
+                title: l10n.wallet,
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const WalletScreen())),
+              ),
+            ],
+          ),
+
+          // ---- Appearance and the dashboard ----
+          _SectionHeader(l10n.appearance),
+          _Group(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(l10n.theme, style: _Row.titleStyle(context)),
+                    const SizedBox(height: 10),
+                    SegmentedPills<ThemeMode>(
+                      trayColor: c.surface2,
+                      options: [
+                        (ThemeMode.dark, l10n.themeDark),
+                        (ThemeMode.light, l10n.themeLight),
+                        (ThemeMode.system, l10n.themeAuto),
+                      ],
+                      selected: settings.themeMode,
+                      onChanged: settings.setThemeMode,
+                    ),
+                  ],
                 ),
               ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.logout),
-                title: Text(l10n.signOut),
-                onTap: _signOut,
+              _Row(
+                icon: Icons.date_range_outlined,
+                title: l10n.dashboardShows,
+                subtitle: _rangeLabel(l10n, settings.dashboardRange),
+                onTap: () => _pickRange(settings),
               ),
             ],
           ),
@@ -287,90 +315,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _SectionHeader(l10n.security),
           _Group(
             children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.lock_outline),
-                title: Text(l10n.appLock),
-                subtitle: Text(l10n.appLockSubtitle),
-                value: _hasPin,
-                onChanged: _toggleLock,
+              _Row(
+                icon: Icons.lock_outline,
+                title: l10n.appLock,
+                subtitle: l10n.appLockSubtitle,
+                trailing: ToggleSwitch(
+                  value: _hasPin,
+                  onChanged: _toggleLock,
+                  semanticLabel: l10n.appLock,
+                ),
               ),
-              if (_hasPin) ...[
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.pin_outlined),
-                  title: Text(l10n.changePin),
+              if (_hasPin)
+                _Row(
+                  icon: Icons.pin_outlined,
+                  title: l10n.changePin,
                   onTap: _changePin,
                 ),
-              ],
-              if (_hasPin && _biometricAvailable) ...[
-                const Divider(height: 1),
-                SwitchListTile(
-                  secondary: const Icon(Icons.fingerprint),
-                  title: Text(l10n.biometricUnlock),
-                  value: _biometricEnabled,
-                  onChanged: _toggleBiometric,
-                ),
-              ],
-            ],
-          ),
-
-          // ---- Data ----
-          _SectionHeader(l10n.dataSection),
-          _Group(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.file_download_outlined),
-                title: Text(l10n.exportCsv),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _exportCsv,
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.file_upload_outlined),
-                title: Text(l10n.importCsv),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _importCsv,
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.grid_view_outlined),
-                title: Text(l10n.manageEnvelopes),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const EnvelopesScreen()),
-                ),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.payments_outlined),
-                title: Text(l10n.incomes),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const IncomesScreen()),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-          _Group(
-            children: [
-              ListTile(
-                title: Text(l10n.about),
-                trailing: Text(
-                  'v1.0.0',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+              if (_hasPin && _biometricAvailable)
+                _Row(
+                  icon: Icons.fingerprint,
+                  title: l10n.biometricUnlock,
+                  trailing: ToggleSwitch(
+                    value: _biometricEnabled,
+                    onChanged: _toggleBiometric,
+                    semanticLabel: l10n.biometricUnlock,
                   ),
                 ),
+            ],
+          ),
+
+          const SizedBox(height: 24),
+          _Group(
+            children: [
+              _Row(icon: Icons.logout, title: l10n.signOut, onTap: _signOut),
+              _Row(
+                icon: Icons.person_remove_outlined,
+                title: l10n.deleteAccount,
+                danger: true,
+                onTap: _deleteAccount,
               ),
             ],
+          ),
+          const SizedBox(height: 20),
+          Center(
+            child: Text(
+              '${l10n.appTitle} v$appVersion',
+              style: TextStyle(color: c.textMuted, fontSize: 12),
+            ),
           ),
         ],
       ),
     );
   }
 }
+
+/// The version of the build, given by the release workflow.
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: 'dev');
 
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader(this.text);
@@ -381,27 +381,100 @@ class _SectionHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
       child: Text(
-        text.toUpperCase(),
+        text,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.6,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          color: AppColors.of(context).textMuted,
         ),
       ),
     );
   }
 }
 
-/// A card that groups related rows, like the design's rounded sections.
+/// Rows that belong together, in one card with hairlines between them.
 class _Group extends StatelessWidget {
   const _Group({required this.children});
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Column(mainAxisSize: MainAxisSize.min, children: children),
+    final c = AppColors.of(context);
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: c.border),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One setting: an icon, its name (and what it is set to), and a switch or
+/// a chevron when it opens something.
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool danger;
+
+  static TextStyle titleStyle(BuildContext context) => TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    color: AppColors.of(context).text,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final color = danger ? c.danger : null;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: color ?? c.textMuted),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: titleStyle(context).copyWith(color: color),
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                ],
+              ),
+            ),
+            if (trailing != null)
+              trailing!
+            else if (onTap != null)
+              Icon(Icons.chevron_right, color: c.textMuted),
+          ],
+        ),
+      ),
     );
   }
 }
