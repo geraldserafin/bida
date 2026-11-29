@@ -75,9 +75,45 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   /// False, with the reason under the form, until the consent is ticked.
-  bool _consented() {
+  Future<bool> _ensureConsented() async {
     if (_consent) return true;
-    setState(() => _error = AppLocalizations.of(context).consentRequired);
+
+    final l10n = AppLocalizations.of(context);
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.loginHeadline),
+        content: SingleChildScrollView(
+          child: Text(
+            l10n.consent,
+            style: const TextStyle(fontSize: 14, height: 1.45),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(MaterialLocalizations.of(dialogContext).cancelButtonLabel),
+          ),
+          FilledButton(
+            key: LoginScreen.consentKey,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(MaterialLocalizations.of(dialogContext).okButtonLabel),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted) return false;
+
+    if (accepted == true) {
+      setState(() {
+        _consent = true;
+        if (_error == l10n.consentRequired) _error = null;
+      });
+      return true;
+    }
+
+    setState(() => _error = l10n.consentRequired);
     return false;
   }
 
@@ -94,7 +130,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } on ApiException catch (error) {
       if (!mounted) return false;
       setState(
-        () => _error = error.tag == 'InvalidLogin'
+            () => _error = error.tag == 'InvalidLogin'
             ? l10n.invalidCode
             : apiErrorMessage(l10n, error),
       );
@@ -107,7 +143,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _sendCode() async {
     // sending again needs no code yet, and the address was checked before
     if (_sentTo == null && !_formKey.currentState!.validate()) return;
-    if (!_consented()) return;
+    if (!await _ensureConsented()) return;
     final auth = context.read<AuthState>();
     final email = _emailController.text.trim();
     final sent = await _run(() => auth.requestLink(email));
@@ -120,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _signIn() async {
-    if (!_formKey.currentState!.validate() || !_consented()) return;
+    if (!_formKey.currentState!.validate() || !await _ensureConsented()) return;
     final auth = context.read<AuthState>();
     final email = _sentTo!;
     final code = _codeController.text.trim();
@@ -129,7 +165,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _signInWithGoogle() async {
-    if (_busy || _googleGaveUp || !_consented()) return;
+    if (_busy || _googleGaveUp || !await _ensureConsented()) return;
     final l10n = AppLocalizations.of(context);
     final auth = context.read<AuthState>();
     setState(() {
@@ -149,7 +185,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _busy = false);
     final signedIn =
         credential != null &&
-        await _run(() => auth.signInWithGoogle(credential!));
+            await _run(() => auth.signInWithGoogle(credential!));
     if (signedIn || !mounted) return;
     setState(() {
       _googleFailures++;
@@ -227,22 +263,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         textInputAction: TextInputAction.done,
                         autofocus: true,
                         validator: (v) =>
-                            _emailPattern.hasMatch((v ?? '').trim())
+                        _emailPattern.hasMatch((v ?? '').trim())
                             ? null
                             : l10n.enterValidEmail,
                         onSubmitted: (_) => _sendCode(),
                       ),
                       if (sentTo != null) ..._codePart(l10n, c),
-                      const SizedBox(height: 24),
-                      _Consent(
-                        value: _consent,
-                        onChanged: (v) => setState(() {
-                          _consent = v;
-                          if (v && _error == l10n.consentRequired) {
-                            _error = null;
-                          }
-                        }),
-                      ),
                       const Spacer(),
                       const SizedBox(height: 24),
                       AppButton(
@@ -329,48 +355,6 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// The data-processing consent ("Zgoda RODO").
-class _Consent extends StatelessWidget {
-  const _Consent({required this.value, required this.onChanged});
-
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return InkWell(
-      onTap: () => onChanged(!value),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 20,
-            height: 20,
-            child: Checkbox(
-              key: LoginScreen.consentKey,
-              value: value,
-              onChanged: (v) => onChanged(v ?? false),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              l10n.consent,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.45,
-                color: AppColors.of(context).textSoft,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _OrDivider extends StatelessWidget {
   const _OrDivider({required this.label});
