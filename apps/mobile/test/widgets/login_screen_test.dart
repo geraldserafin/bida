@@ -57,22 +57,28 @@ void main() {
     expect(find.text('Podaj poprawny adres e-mail'), findsOneWidget);
     expect(backend.requests, isEmpty);
 
-    // nor is one without the consent
+    // valid email opens the consent dialog; cancelling blocks sending
     await tester.enterText(
       find.byKey(LoginScreen.emailFieldKey),
       ' ann@example.com ',
     );
     await tester.tap(find.text('Wyślij kod'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byKey(LoginScreen.consentKey), findsOneWidget);
+
+    await tester.tap(find.text('Anuluj'));
+    await tester.pumpAndSettle();
     expect(find.text('Zaznacz zgodę, aby się zalogować.'), findsOneWidget);
     expect(backend.requests, isEmpty);
 
-    await tester.tap(find.byKey(LoginScreen.consentKey));
+    // confirming the consent dialog sends the code
+    await tester.tap(find.text('Wyślij kod'));
+    await tester.pumpAndSettle();
     await tester.runAsync(() async {
-      await tester.tap(find.text('Wyślij kod'));
+      await tester.tap(find.byKey(LoginScreen.consentKey));
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(
       find.textContaining('Wysłaliśmy kod na ann@example.com'),
       findsOneWidget,
@@ -101,12 +107,13 @@ void main() {
       find.byKey(LoginScreen.emailFieldKey),
       'ann@example.com',
     );
-    await tester.tap(find.byKey(LoginScreen.consentKey));
+    await tester.tap(find.text('Wyślij kod'));
+    await tester.pumpAndSettle();
     await tester.runAsync(() async {
-      await tester.tap(find.text('Wyślij kod'));
+      await tester.tap(find.byKey(LoginScreen.consentKey));
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(LoginScreen.codeFieldKey), '000000');
     await tester.runAsync(() async {

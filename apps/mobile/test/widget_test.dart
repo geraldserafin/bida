@@ -251,12 +251,13 @@ void main() {
       find.byKey(LoginScreen.emailFieldKey),
       'ann@example.com',
     );
-    await tester.tap(find.byKey(LoginScreen.consentKey));
     await tester.tap(find.text('Wyślij kod'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(LoginScreen.consentKey));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(find.byKey(LoginScreen.codeFieldKey), findsOneWidget);
 
     await tester.enterText(
