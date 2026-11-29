@@ -92,7 +92,9 @@ class _LoginScreenState extends State<LoginScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(MaterialLocalizations.of(dialogContext).cancelButtonLabel),
+            child: Text(
+              MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+            ),
           ),
           FilledButton(
             key: LoginScreen.consentKey,
@@ -130,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } on ApiException catch (error) {
       if (!mounted) return false;
       setState(
-            () => _error = error.tag == 'InvalidLogin'
+        () => _error = error.tag == 'InvalidLogin'
             ? l10n.invalidCode
             : apiErrorMessage(l10n, error),
       );
@@ -143,8 +145,8 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _sendCode() async {
     // sending again needs no code yet, and the address was checked before
     if (_sentTo == null && !_formKey.currentState!.validate()) return;
-    if (!await _ensureConsented()) return;
     final auth = context.read<AuthState>();
+    if (!await _ensureConsented()) return;
     final email = _emailController.text.trim();
     final sent = await _run(() => auth.requestLink(email));
     if (sent && mounted) {
@@ -156,8 +158,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _signIn() async {
-    if (!_formKey.currentState!.validate() || !await _ensureConsented()) return;
+    if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthState>();
+    if (!await _ensureConsented()) return;
     final email = _sentTo!;
     final code = _codeController.text.trim();
     // on success the gate swaps this screen for the planner
@@ -165,9 +168,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _signInWithGoogle() async {
-    if (_busy || _googleGaveUp || !await _ensureConsented()) return;
+    if (_busy || _googleGaveUp) return;
     final l10n = AppLocalizations.of(context);
     final auth = context.read<AuthState>();
+    if (!await _ensureConsented()) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -185,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _busy = false);
     final signedIn =
         credential != null &&
-            await _run(() => auth.signInWithGoogle(credential!));
+        await _run(() => auth.signInWithGoogle(credential!));
     if (signedIn || !mounted) return;
     setState(() {
       _googleFailures++;
@@ -263,7 +267,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         textInputAction: TextInputAction.done,
                         autofocus: true,
                         validator: (v) =>
-                        _emailPattern.hasMatch((v ?? '').trim())
+                            _emailPattern.hasMatch((v ?? '').trim())
                             ? null
                             : l10n.enterValidEmail,
                         onSubmitted: (_) => _sendCode(),
@@ -354,7 +358,6 @@ class _LoginScreenState extends State<LoginScreen> {
     ];
   }
 }
-
 
 class _OrDivider extends StatelessWidget {
   const _OrDivider({required this.label});
