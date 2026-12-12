@@ -114,6 +114,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
   }
 
   void _later() => setState(() => _step = _Step.values[_step.index + 1]);
+  void _back() => setState(() => _step = _Step.values[_step.index - 1]);
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +122,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
     final skippable = _step == _Step.income || _step == _Step.transfer;
+    final hasBack = _step.index > 0 && _step != _Step.done;
     return Scaffold(
       appBar: FormTopBar(
         title: l10n.wizardTitle,
@@ -130,6 +132,16 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         child: Row(
           children: [
+            if (hasBack) ...[
+              Expanded(
+                child: AppButton(
+                  label: 'Wstecz',
+                  kind: ButtonKind.secondary,
+                  onPressed: _busy ? null : _back,
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
             if (skippable) ...[
               Expanded(
                 child: AppButton(
