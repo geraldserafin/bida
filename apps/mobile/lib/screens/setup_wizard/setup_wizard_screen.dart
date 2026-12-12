@@ -42,6 +42,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
   final _name = TextEditingController(text: 'Dom');
   final _income = TextEditingController();
   final _transfer = TextEditingController();
+  final _customEnvelopeController = TextEditingController();
   Cycle _cycle = const Cycle.monthly();
   DateTime? _manualEnd;
   final Set<String> _envelopes = {...defaultEnvelopes};
@@ -53,6 +54,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
     _name.dispose();
     _income.dispose();
     _transfer.dispose();
+    _customEnvelopeController.dispose();
     super.dispose();
   }
 
@@ -222,20 +224,63 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
             const SizedBox(height: 12),
             ChipWrap(
               children: [
-                for (final e in defaultEnvelopes)
+                for (final e in _envelopes)
                   PillChip(
                     label: e,
                     check: true,
-                    selected: _envelopes.contains(e),
+                    selected: true,
                     onTap: () => setState(() {
-                      // at least one stays
-                      if (_envelopes.contains(e) && _envelopes.length > 1) {
+                      if (_envelopes.length > 1) {
                         _envelopes.remove(e);
-                      } else {
-                        _envelopes.add(e);
                       }
                     }),
                   ),
+                for (final e in defaultEnvelopes)
+                  if (!_envelopes.contains(e))
+                    PillChip(
+                      label: e,
+                      check: false,
+                      selected: false,
+                      onTap: () => setState(() {
+                        _envelopes.add(e);
+                      }),
+                    ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _customEnvelopeController,
+                    decoration: InputDecoration(
+                      labelText: 'Własna koperta',
+                      hintText: 'np. Oszczędności',
+                    ),
+                    onSubmitted: (val) {
+                      final name = val.trim();
+                      if (name.isNotEmpty && !_envelopes.contains(name)) {
+                        setState(() {
+                          _envelopes.add(name);
+                          _customEnvelopeController.clear();
+                        });
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton.tonal(
+                  onPressed: () {
+                    final name = _customEnvelopeController.text.trim();
+                    if (name.isNotEmpty && !_envelopes.contains(name)) {
+                      setState(() {
+                        _envelopes.add(name);
+                        _customEnvelopeController.clear();
+                      });
+                    }
+                  },
+                  child: const Text('Dodaj'),
+                ),
               ],
             ),
           ],
