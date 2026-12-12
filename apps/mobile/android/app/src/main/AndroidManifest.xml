@@ -2,7 +2,7 @@
     <!-- Required for encrypted GitHub backup/sync (Contents REST API). -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="PLNing"
+        android:label="Bida"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="false">
