@@ -88,7 +88,7 @@ export class AuthService extends Context.Service<
         const link = `${appUrl.replace(/\/$/, "")}/?login_token=${token}`;
         yield* mailer.send({
           to: email,
-          subject: "Logowanie do PLNing",
+          subject: "Logowanie do Bida",
           text: `Twój kod logowania: ${code}\n\nAlbo otwórz link:\n${link}\n\nKod i link są ważne 15 minut i działają raz. Jeśli to nie Ty, zignoruj tę wiadomość.`,
         });
       });

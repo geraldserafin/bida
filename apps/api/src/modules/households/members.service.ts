@@ -218,7 +218,7 @@ export const invite = Effect.fn("members.invite")(function* (
   yield* notify(mailer, {
     to: email,
     subject: `Zaproszenie do gospodarstwa „${household.name}”`,
-    text: `${nameOf(user)} zaprasza Cię do gospodarstwa „${household.name}” w PLNing.\n\nZaloguj się tym adresem e-mail (${email}) pod adresem ${appUrl.replace(/\/$/, "")}, a zaproszenie zobaczysz po zalogowaniu. Zaproszenie jest ważne ${INVITATION_DAYS} dni. Jeśli go nie oczekujesz, zignoruj tę wiadomość.`,
+    text: `${nameOf(user)} zaprasza Cię do gospodarstwa „${household.name}” w Bida.\n\nZaloguj się tym adresem e-mail (${email}) pod adresem ${appUrl.replace(/\/$/, "")}, a zaproszenie zobaczysz po zalogowaniu. Zaproszenie jest ważne ${INVITATION_DAYS} dni. Jeśli go nie oczekujesz, zignoruj tę wiadomość.`,
   });
   return invitationJson(row);
 });

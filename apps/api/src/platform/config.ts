@@ -27,7 +27,7 @@ export const AppConfig = Config.all({
   // e-mails are only written to the log, which is for development.
   smtpUrl: Config.String("SMTP_URL").pipe(Config.withDefault("")),
   mailFrom: Config.String("MAIL_FROM").pipe(
-    Config.withDefault("PLNing <no-reply@localhost>"),
+    Config.withDefault("Bida <no-reply@localhost>"),
   ),
   // OAuth client ids of the Google apps allowed to sign users in (the web
   // client, and the Android and iOS ones). Empty turns Google sign-in off.
