@@ -167,6 +167,11 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
             LabeledField(label: l10n.name, controller: _name),
             const SizedBox(height: 20),
             FieldLabel(l10n.cycle),
+            const SizedBox(height: 4),
+            Text(
+              l10n.cycleHint,
+              style: TextStyle(color: c.textMuted, fontSize: 13),
+            ),
             const SizedBox(height: 10),
             CycleEditor(
               cycle: _cycle,

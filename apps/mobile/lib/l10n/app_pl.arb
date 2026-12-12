@@ -118,6 +118,7 @@
   "currentPeriodEnd": "Koniec bieżącego okresu",
   "currentPeriodEndHint": "Nie wcześniej niż dziś",
   "cycle": "Okresy",
+  "cycleHint": "Okres to czas trwania Twojego budżetu (np. miesiąc lub 2 tygodnie), w którym rozplanowujesz pieniądze w kopertach i kontrolujesz wydatki.",
   "cycleEveryWeeks": "{weeks, plural, =1{co tydzień} few{co {weeks} tygodnie} many{co {weeks} tygodni} other{co {weeks} tygodnia}}",
   "cycleFromDay": "od {day}",
   "cycleManual": "Ręcznie",
