@@ -43,6 +43,13 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
   final _income = TextEditingController();
   final _transfer = TextEditingController();
   final _customEnvelopeController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _income.addListener(() => setState(() {}));
+    _transfer.addListener(() => setState(() {}));
+  }
   Cycle _cycle = const Cycle.monthly();
   DateTime? _manualEnd;
   final Set<String> _envelopes = {...defaultEnvelopes};
