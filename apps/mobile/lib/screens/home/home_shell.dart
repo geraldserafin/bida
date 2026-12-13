@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../state/budget_state.dart';
 import '../../widgets/bottom_menu.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../history/history_screen.dart';
@@ -23,6 +25,11 @@ class HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<BudgetState>();
+    final hasHouseholds = state.households.isNotEmpty;
+    if (!hasHouseholds && _tab != AppTab.dashboard) {
+      _tab = AppTab.dashboard;
+    }
     // back from another tab goes to the dashboard first, not out of the app
     return PopScope(
       canPop: _tab == AppTab.dashboard,
@@ -39,7 +46,9 @@ class HomeShellState extends State<HomeShell> {
             HouseholdScreen(),
           ],
         ),
-        bottomNavigationBar: BottomMenu(current: _tab, onSelect: select),
+        bottomNavigationBar: hasHouseholds
+            ? BottomMenu(current: _tab, onSelect: select)
+            : null,
       ),
     );
   }

@@ -806,6 +806,12 @@ abstract class AppLocalizations {
   /// **'Periods'**
   String get cycle;
 
+  /// No description provided for @cycleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A period is the duration of your budget (e.g. a month or 2 weeks) where you plan money in envelopes and track spending.'**
+  String get cycleHint;
+
   /// No description provided for @cycleEveryWeeks.
   ///
   /// In en, this message translates to:
@@ -1769,7 +1775,7 @@ abstract class AppLocalizations {
   /// No description provided for @wizardEnvelopesBody.
   ///
   /// In en, this message translates to:
-  /// **'Pick the first envelopes. You can change them later.'**
+  /// **'Envelopes are spending categories (e.g. food, bills). Each has a plan for the period to help you track how much you can spend.'**
   String get wizardEnvelopesBody;
 
   /// No description provided for @wizardIncomeTitle.

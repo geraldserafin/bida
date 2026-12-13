@@ -42,6 +42,15 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
   final _name = TextEditingController(text: 'Dom');
   final _income = TextEditingController();
   final _transfer = TextEditingController();
+  final _customEnvelopeController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _income.addListener(() => setState(() {}));
+    _transfer.addListener(() => setState(() {}));
+  }
+
   Cycle _cycle = const Cycle.monthly();
   DateTime? _manualEnd;
   final Set<String> _envelopes = {...defaultEnvelopes};
@@ -53,6 +62,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
     _name.dispose();
     _income.dispose();
     _transfer.dispose();
+    _customEnvelopeController.dispose();
     super.dispose();
   }
 
@@ -75,10 +85,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
             firstEndsOn: _cycle.kind == CycleKind.manual
                 ? (_manualEnd ?? DateTime.now().add(const Duration(days: 30)))
                 : null,
-            envelopes: [
-              for (final e in defaultEnvelopes)
-                if (_envelopes.contains(e)) e,
-            ],
+            envelopes: _envelopes.toList(),
           );
         });
       case _Step.income:
@@ -114,13 +121,19 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
   }
 
   void _later() => setState(() => _step = _Step.values[_step.index + 1]);
+  void _back() => setState(() => _step = _Step.values[_step.index - 1]);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = AppColors.of(context);
     final theme = Theme.of(context);
-    final skippable = _step == _Step.income || _step == _Step.transfer;
+    final hasInput =
+        (_step == _Step.income && _minor(_income) > 0) ||
+        (_step == _Step.transfer && _minor(_transfer) > 0);
+    final skippable =
+        (_step == _Step.income || _step == _Step.transfer) && !hasInput;
+    final hasBack = _step.index > 0 && _step != _Step.done;
     return Scaffold(
       appBar: FormTopBar(
         title: l10n.wizardTitle,
@@ -130,6 +143,16 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         child: Row(
           children: [
+            if (hasBack) ...[
+              Expanded(
+                child: AppButton(
+                  label: 'Wstecz',
+                  kind: ButtonKind.secondary,
+                  onPressed: _busy ? null : _back,
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
             if (skippable) ...[
               Expanded(
                 child: AppButton(
@@ -138,15 +161,16 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
                   onPressed: _busy ? null : _later,
                 ),
               ),
-              const SizedBox(width: 10),
             ],
-            Expanded(
-              child: AppButton(
-                label: _step == _Step.done ? l10n.wizardFinish : l10n.next,
-                busy: _busy,
-                onPressed: _next,
+            if (!skippable) ...[
+              Expanded(
+                child: AppButton(
+                  label: _step == _Step.done ? l10n.wizardFinish : l10n.next,
+                  busy: _busy,
+                  onPressed: _next,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -167,6 +191,11 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
             LabeledField(label: l10n.name, controller: _name),
             const SizedBox(height: 20),
             FieldLabel(l10n.cycle),
+            const SizedBox(height: 4),
+            Text(
+              l10n.cycleHint,
+              style: TextStyle(color: c.textMuted, fontSize: 13),
+            ),
             const SizedBox(height: 10),
             CycleEditor(
               cycle: _cycle,
@@ -205,20 +234,63 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
             const SizedBox(height: 12),
             ChipWrap(
               children: [
-                for (final e in defaultEnvelopes)
+                for (final e in _envelopes)
                   PillChip(
                     label: e,
                     check: true,
-                    selected: _envelopes.contains(e),
+                    selected: true,
                     onTap: () => setState(() {
-                      // at least one stays
-                      if (_envelopes.contains(e) && _envelopes.length > 1) {
+                      if (_envelopes.length > 1) {
                         _envelopes.remove(e);
-                      } else {
-                        _envelopes.add(e);
                       }
                     }),
                   ),
+                for (final e in defaultEnvelopes)
+                  if (!_envelopes.contains(e))
+                    PillChip(
+                      label: e,
+                      check: false,
+                      selected: false,
+                      onTap: () => setState(() {
+                        _envelopes.add(e);
+                      }),
+                    ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _customEnvelopeController,
+                    decoration: InputDecoration(
+                      labelText: 'Własna koperta',
+                      hintText: 'np. Oszczędności',
+                    ),
+                    onSubmitted: (val) {
+                      final name = val.trim();
+                      if (name.isNotEmpty && !_envelopes.contains(name)) {
+                        setState(() {
+                          _envelopes.add(name);
+                          _customEnvelopeController.clear();
+                        });
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton.tonal(
+                  onPressed: () {
+                    final name = _customEnvelopeController.text.trim();
+                    if (name.isNotEmpty && !_envelopes.contains(name)) {
+                      setState(() {
+                        _envelopes.add(name);
+                        _customEnvelopeController.clear();
+                      });
+                    }
+                  },
+                  child: const Text('Dodaj'),
+                ),
               ],
             ),
           ],

@@ -181,6 +181,7 @@
   "currentPeriodEnd": "End of the current period",
   "currentPeriodEndHint": "Not before today",
   "cycle": "Periods",
+  "cycleHint": "A period is the duration of your budget (e.g. a month or 2 weeks) where you plan money in envelopes and track spending.",
   "cycleEveryWeeks": "{weeks, plural, =1{every week} other{every {weeks} weeks}}",
   "@cycleEveryWeeks": {
     "placeholders": {
@@ -645,7 +646,7 @@
   },
   "wizardTransferTitle": "Transfer to the household",
   "wizardEnvelopesTitle": "Envelopes",
-  "wizardEnvelopesBody": "Pick the first envelopes. You can change them later.",
+  "wizardEnvelopesBody": "Envelopes are spending categories (e.g. food, bills). Each has a plan for the period to help you track how much you can spend.",
   "wizardIncomeTitle": "The first income",
   "wizardIncomeBody": "How much do you have to hand out? It goes into your private wallet.",
   "yourName": "Your name",
