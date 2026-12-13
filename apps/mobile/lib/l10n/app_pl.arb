@@ -279,7 +279,7 @@
   "wizardTransferBody": "Ile z portfela ({amount}) przelać do bieżącego okresu?",
   "wizardTransferTitle": "Przelew do gospodarstwa",
   "wizardEnvelopesTitle": "Koperty",
-  "wizardEnvelopesBody": "Wybierz startowe koperty. Dodasz i zmienisz je później.",
+  "wizardEnvelopesBody": "Koperty to kategorie wydatków (np. jedzenie, rachunki). Każda ma swój plan na dany okres, pomagający kontrolować, ile pieniędzy możesz na nią przeznaczyć.",
   "wizardIncomeTitle": "Pierwszy wpływ",
   "wizardIncomeBody": "Ile pieniędzy masz do rozdania? Trafią do Twojego prywatnego portfela.",
   "yourName": "Twoje imię",
