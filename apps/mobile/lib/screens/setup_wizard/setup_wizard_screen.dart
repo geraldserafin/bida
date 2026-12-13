@@ -158,15 +158,16 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
                   onPressed: _busy ? null : _later,
                 ),
               ),
-              const SizedBox(width: 10),
             ],
-            Expanded(
-              child: AppButton(
-                label: _step == _Step.done ? l10n.wizardFinish : l10n.next,
-                busy: _busy,
-                onPressed: _next,
+            if (!skippable) ...[
+              Expanded(
+                child: AppButton(
+                  label: _step == _Step.done ? l10n.wizardFinish : l10n.next,
+                  busy: _busy,
+                  onPressed: _next,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
