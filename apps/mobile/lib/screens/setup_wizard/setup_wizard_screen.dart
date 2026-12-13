@@ -77,10 +77,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
             firstEndsOn: _cycle.kind == CycleKind.manual
                 ? (_manualEnd ?? DateTime.now().add(const Duration(days: 30)))
                 : null,
-            envelopes: [
-              for (final e in defaultEnvelopes)
-                if (_envelopes.contains(e)) e,
-            ],
+            envelopes: _envelopes.toList(),
           );
         });
       case _Step.income:
@@ -123,7 +120,9 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
     final l10n = AppLocalizations.of(context);
     final c = AppColors.of(context);
     final theme = Theme.of(context);
-    final skippable = _step == _Step.income || _step == _Step.transfer;
+    final hasInput = (_step == _Step.income && _minor(_income) > 0) ||
+        (_step == _Step.transfer && _minor(_transfer) > 0);
+    final skippable = (_step == _Step.income || _step == _Step.transfer) && !hasInput;
     final hasBack = _step.index > 0 && _step != _Step.done;
     return Scaffold(
       appBar: FormTopBar(
