@@ -395,6 +395,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cycle => 'Periods';
 
   @override
+  String get cycleHint =>
+      'A period is the duration of your budget (e.g. a month or 2 weeks) where you plan money in envelopes and track spending.';
+
+  @override
   String cycleEveryWeeks(int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
@@ -990,7 +994,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wizardEnvelopesBody =>
-      'Pick the first envelopes. You can change them later.';
+      'Envelopes are spending categories (e.g. food, bills). Each has a plan for the period to help you track how much you can spend.';
 
   @override
   String get wizardIncomeTitle => 'The first income';

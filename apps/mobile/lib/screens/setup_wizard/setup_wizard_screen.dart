@@ -50,6 +50,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
     _income.addListener(() => setState(() {}));
     _transfer.addListener(() => setState(() {}));
   }
+
   Cycle _cycle = const Cycle.monthly();
   DateTime? _manualEnd;
   final Set<String> _envelopes = {...defaultEnvelopes};
@@ -127,9 +128,11 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
     final l10n = AppLocalizations.of(context);
     final c = AppColors.of(context);
     final theme = Theme.of(context);
-    final hasInput = (_step == _Step.income && _minor(_income) > 0) ||
+    final hasInput =
+        (_step == _Step.income && _minor(_income) > 0) ||
         (_step == _Step.transfer && _minor(_transfer) > 0);
-    final skippable = (_step == _Step.income || _step == _Step.transfer) && !hasInput;
+    final skippable =
+        (_step == _Step.income || _step == _Step.transfer) && !hasInput;
     final hasBack = _step.index > 0 && _step != _Step.done;
     return Scaffold(
       appBar: FormTopBar(

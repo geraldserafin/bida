@@ -396,6 +396,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get cycle => 'Okresy';
 
   @override
+  String get cycleHint =>
+      'Okres to czas trwania Twojego budżetu (np. miesiąc lub 2 tygodnie), w którym rozplanowujesz pieniądze w kopertach i kontrolujesz wydatki.';
+
+  @override
   String cycleEveryWeeks(int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
@@ -993,7 +997,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get wizardEnvelopesBody =>
-      'Wybierz startowe koperty. Dodasz i zmienisz je później.';
+      'Koperty to kategorie wydatków (np. jedzenie, rachunki). Każda ma swój plan na dany okres, pomagający kontrolować, ile pieniędzy możesz na nią przeznaczyć.';
 
   @override
   String get wizardIncomeTitle => 'Pierwszy wpływ';

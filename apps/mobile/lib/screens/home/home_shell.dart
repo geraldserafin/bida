@@ -46,7 +46,9 @@ class HomeShellState extends State<HomeShell> {
             HouseholdScreen(),
           ],
         ),
-        bottomNavigationBar: hasHouseholds ? BottomMenu(current: _tab, onSelect: select) : null,
+        bottomNavigationBar: hasHouseholds
+            ? BottomMenu(current: _tab, onSelect: select)
+            : null,
       ),
     );
   }
