@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../services/auth_service.dart';
+import '../../state/auth_state.dart';
 import 'lock_screen.dart';
 
 /// Wraps the app and enforces the PIN lock on launch and whenever the app is
@@ -73,6 +75,16 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _signOutAndForget() async {
+    await context.read<AuthState>().signOut();
+    await _auth.clearPin();
+    if (!mounted) return;
+    setState(() {
+      _hasPin = false;
+      _locked = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_initializing) {
@@ -86,14 +98,24 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
       children: [
         Offstage(
           offstage: locked,
-          child: TickerMode(enabled: !locked, child: widget.child),
+          child: TickerMode(
+            enabled: !locked,
+            child: ExcludeFocus(excluding: locked, child: widget.child),
+          ),
         ),
         if (locked)
-          LockScreen(
-            auth: _auth,
-            onUnlocked: () => setState(() => _locked = false),
-            onBiometricStart: () => _authInProgress = true,
-            onBiometricEnd: () => _authInProgress = false,
+          HeroControllerScope.none(
+            child: Navigator(
+              onGenerateRoute: (_) => MaterialPageRoute(
+                builder: (_) => LockScreen(
+                  auth: _auth,
+                  onUnlocked: () => setState(() => _locked = false),
+                  onForgotten: _signOutAndForget,
+                  onBiometricStart: () => _authInProgress = true,
+                  onBiometricEnd: () => _authInProgress = false,
+                ),
+              ),
+            ),
           ),
       ],
     );

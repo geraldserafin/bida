@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
+import '../../state/budget_state.dart';
 import '../../theme/app_theme.dart';
 import '../../util/money_format.dart';
 import '../../widgets/app_button.dart';
@@ -22,6 +24,9 @@ class ClosedSummaryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final alone = context.watch<BudgetState>().households.any(
+      (h) => h.id == summary.householdId && h.memberCount == 1,
+    );
     final c = AppColors.of(context);
     final theme = Theme.of(context);
     return Scaffold(
@@ -69,9 +74,11 @@ class ClosedSummaryScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                summary.carryOutMinor > 0
-                    ? l10n.closedCarriedHint
-                    : l10n.closedNothingCarried,
+                summary.carryOutMinor <= 0
+                    ? l10n.closedNothingCarried
+                    : alone
+                    ? l10n.closedCarriedAlone
+                    : l10n.closedCarriedHint,
                 textAlign: TextAlign.center,
               ),
               const Spacer(),

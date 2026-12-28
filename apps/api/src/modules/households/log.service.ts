@@ -57,11 +57,47 @@ const mayUndo = (entry: LogRow, member: MemberRow) => {
   return true;
 };
 
+const undoTargets = Effect.fn("log.undoTargets")(function* (
+  householdId: string,
+) {
+  const expenses = new Set<string>();
+  const moves = new Set<string>();
+  for (const period of yield* store.openPeriodsOf(householdId)) {
+    for (const x of yield* store.expensesOf(period.id)) expenses.add(x.id);
+    for (const m of yield* store.movesOf(period.id)) moves.add(m.id);
+  }
+  const envelopes = new Set(
+    (yield* store.envelopesOf(householdId)).map((e) => e.id),
+  );
+  return (entry: LogRow) => {
+    switch (entry.action) {
+      case "expense.create":
+      case "expense.update":
+        return expenses.has(entry.entityId);
+      case "expense.delete":
+        return !expenses.has(entry.entityId);
+      case "transfer":
+      case "withdrawal":
+        return moves.has(entry.entityId);
+      case "envelope.create":
+      case "envelope.update":
+      case "envelope.archive":
+      case "envelope.unarchive":
+        return envelopes.has(entry.entityId);
+      case "envelope.delete":
+        return !envelopes.has(entry.entityId);
+      default:
+        return true;
+    }
+  };
+});
+
 export const list = Effect.fn("log.list")(function* (
   userId: UserId,
   householdId: string,
 ) {
   const { member } = yield* householdFor(userId, householdId);
+  const hasTarget = yield* undoTargets(householdId);
   return (yield* store.logOf(householdId)).map(
     (e): LogEntry => ({
       id: e.id,
@@ -73,7 +109,7 @@ export const list = Effect.fn("log.list")(function* (
       summary: e.summary,
       createdAt: utc(e.createdAt),
       undone: e.undoneAt !== null,
-      canUndo: mayUndo(e, member),
+      canUndo: mayUndo(e, member) && hasTarget(e),
     }),
   );
 });

@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import type { Day } from "./dates.ts";
+import { type Day, walletToday } from "./dates.ts";
 
 // SQL only: no business rules. Every function needs `SqlClient`; failures of
 // the database are defects. bigint comes back from pg as a string and `date`
@@ -797,7 +797,7 @@ const walletColumns = (sql: SqlClient.SqlClient) =>
     household_id, household_name, created_at`;
 
 /** wpływy − przelewy + wycofania (+ zwroty), and of it the estimated incomes. */
-export const walletOf = (userId: string) =>
+export const walletOf = (userId: string, today: Day = walletToday()) =>
   run(
     (sql) =>
       sql<{ balanceMinor: number; unconfirmedMinor: number }>`SELECT
@@ -805,7 +805,8 @@ export const walletOf = (userId: string) =>
             AS balance_minor,
           COALESCE(SUM(CASE WHEN kind = 'income' AND estimated THEN amount_minor ELSE 0 END), 0)::float8
             AS unconfirmed_minor
-        FROM wallet_entries WHERE user_id = ${userId}`,
+        FROM wallet_entries WHERE user_id = ${userId}
+          AND (kind <> 'income' OR on_date <= ${today})`,
   ).pipe(
     Effect.map((rows) => rows[0] ?? { balanceMinor: 0, unconfirmedMinor: 0 }),
   );

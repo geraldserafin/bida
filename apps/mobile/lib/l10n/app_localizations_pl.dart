@@ -108,7 +108,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get useBiometrics => 'Użyj biometrii';
 
   @override
-  String get biometricReason => 'Uwierzytelnij, aby odblokować Money Planner';
+  String get biometricReason => 'Odblokuj aplikację Bida';
 
   @override
   String get pinSaved => 'Zapisano PIN';
@@ -258,10 +258,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get consent =>
-      'Akceptuję informację o przetwarzaniu danych (e-mail, imię, dane budżetu).';
+      'Bida zapisuje Twój adres e-mail, imię i dane budżetu, żeby aplikacja mogła działać. Członkowie Twoich gospodarstw widzą Twoje imię albo adres i to, co robisz w gospodarstwie. Portfel widzisz tylko Ty. Konto razem z danymi usuniesz w Ustawieniach.';
 
   @override
-  String get consentRequired => 'Zaznacz zgodę, aby się zalogować.';
+  String get consentRequired => 'Bez Twojej zgody nie możemy Cię zalogować.';
 
   @override
   String get recurringTab => 'Cykliczne';
@@ -274,7 +274,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get wizardStartBody =>
-      'Pięć krótkich kroków: koperty, wspólne koperty, wpłaty, rachunki i podział pieniędzy.';
+      'Kilka krótkich kroków: gospodarstwo, koperty, pierwszy wpływ i przelew.';
 
   @override
   String get wizardStart => 'Zaczynamy';
@@ -303,7 +303,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String applyAllExpenses(String name) {
-    return 'Zastosuj wszystkie wydatki cykliczne: $name';
+    return 'Zastosuj wszystkie w „$name”';
   }
 
   @override
@@ -510,7 +510,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get errMemberFrozen =>
-      'Jesteś zamrożony w tym gospodarstwie: wyrównaj udział, żeby znów wydawać.';
+      'Właściciel wstrzymał Twoje wydatki w tym gospodarstwie. Odmrozić może Cię tylko właściciel.';
 
   @override
   String errNegativeShare(String list) {
@@ -948,8 +948,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get withdraw => 'Wycofaj';
 
   @override
-  String get withdrawHint =>
-      'Najwyżej Twój udział i najwyżej tyle, ile jest w skarbonce.';
+  String withdrawHint(String amount) {
+    return 'Możesz wycofać najwyżej $amount.';
+  }
 
   @override
   String withdrawalFrom(String name) {
@@ -1106,7 +1107,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String piggyBalanceShort(String amount) {
-    return 'Saldo skarbonki: $amount · dotknij, by zobaczyć szczegóły';
+    return 'Saldo skarbonki: $amount (wolne + zostało w planach)';
   }
 
   @override
@@ -1212,4 +1213,205 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get signedInLabel => 'Zalogowano';
+
+  @override
+  String get amountInvalid => 'To nie jest kwota. Wpisz np. 1300 albo 1300,50.';
+
+  @override
+  String get chooseEnvelope => 'Wybierz kopertę';
+
+  @override
+  String get enterName => 'Podaj nazwę';
+
+  @override
+  String get back => 'Wstecz';
+
+  @override
+  String get add => 'Dodaj';
+
+  @override
+  String get customEnvelope => 'Własna koperta';
+
+  @override
+  String get customEnvelopeHint => 'np. Oszczędności';
+
+  @override
+  String get householdNameTaken => 'Masz już gospodarstwo o tej nazwie';
+
+  @override
+  String firstPeriodEndOn(String date) {
+    return 'Koniec pierwszego okresu: $date';
+  }
+
+  @override
+  String get wizardStopTitle => 'Przerwać?';
+
+  @override
+  String get wizardStopBody =>
+      'Nic jeszcze nie zostało zapisane. Gospodarstwo powstanie dopiero po ostatnim kroku.';
+
+  @override
+  String get wizardStop => 'Przerwij';
+
+  @override
+  String get consentTitle => 'Twoje dane w Bidzie';
+
+  @override
+  String get consentAccept => 'Akceptuję';
+
+  @override
+  String get codeResent => 'Wysłaliśmy nowy kod. Poprzedni już nie działa.';
+
+  @override
+  String get tooManyCodes =>
+      'Za dużo kodów w ciągu godziny. Użyj ostatniego albo spróbuj ponownie później.';
+
+  @override
+  String get loginLinkUsed =>
+      'Ten link został już użyty albo wygasł. Wyślij sobie nowy kod.';
+
+  @override
+  String get currentPin => 'Obecny PIN';
+
+  @override
+  String get forgotPin => 'Nie pamiętam PIN-u';
+
+  @override
+  String get forgotPinBody =>
+      'Wylogujemy Cię i usuniemy PIN z tego urządzenia. Zalogujesz się ponownie kodem z e-maila.';
+
+  @override
+  String get forgotPinAction => 'Wyloguj i usuń PIN';
+
+  @override
+  String ruleNext(String day) {
+    return 'następny raz: $day';
+  }
+
+  @override
+  String applyEarly(String name, String day, String amount) {
+    return '„$name” przypada $day. Dodać $amount już dziś?';
+  }
+
+  @override
+  String applyEstimateOn(String day) {
+    return 'Termin: $day. Podaj rzeczywistą kwotę.';
+  }
+
+  @override
+  String appliedCount(int applied) {
+    return 'Dodano: $applied.';
+  }
+
+  @override
+  String appliedCountTodo(int applied, int todo) {
+    return 'Dodano: $applied, czeka w „Do załatwienia”: $todo.';
+  }
+
+  @override
+  String get plannedIncome => 'zaplanowany';
+
+  @override
+  String get noExpensesYet => 'W tym gospodarstwie nie ma jeszcze wydatków.';
+
+  @override
+  String get closedOnlyTitle =>
+      'Ten okres jest zamknięty – możesz zmienić tylko tytuł.';
+
+  @override
+  String shareWarning(String amount) {
+    return 'Wydasz więcej, niż masz w tej skarbonce: Twój udział wyniesie $amount.';
+  }
+
+  @override
+  String get forWhomHint =>
+      'Tylko opis do filtrowania. Nie dzieli kosztu między osoby.';
+
+  @override
+  String stepPlanPartlyBody(String short, String free) {
+    return 'W planie koperty brakuje $short, a wolnych pieniędzy jest $free.';
+  }
+
+  @override
+  String broughtAndRaised(String transfer, String raised) {
+    return 'Z portfela dołożono $transfer, plan koperty wzrósł o $raised.';
+  }
+
+  @override
+  String brought(String amount) {
+    return 'Z portfela dołożono $amount.';
+  }
+
+  @override
+  String get remainingPlans => 'Zostało w planach';
+
+  @override
+  String get planNoMoney =>
+      'Nie ma tu jeszcze pieniędzy. Przelej je z portfela, żeby zacząć planować.';
+
+  @override
+  String leftoverHint(String date) {
+    return 'To, co zostanie po $date, przejdzie na następny okres jako wspólne pieniądze. Nie wrócą już do portfeli.';
+  }
+
+  @override
+  String withdrawNobodys(String amount) {
+    return 'Pieniędzy niczyich ($amount) nie da się wycofać.';
+  }
+
+  @override
+  String deleteHouseholdLost(String amount) {
+    return 'Pieniądze niczyje ($amount) przepadną.';
+  }
+
+  @override
+  String get evenOutTitle => 'Najpierw wyrównaj udział';
+
+  @override
+  String evenOutBody(String amount) {
+    return 'Masz $amount wydane ponad to, co zostało wpłacone. Wpłać tę kwotę z portfela, a potem wyjdziesz z gospodarstwa.';
+  }
+
+  @override
+  String evenOutAction(String amount) {
+    return 'Wpłać $amount';
+  }
+
+  @override
+  String freezeConfirm(String name) {
+    return 'Zamrozić: $name? Ta osoba nie będzie mogła dodawać wydatków. Jeśli jej udział nie jest ujemny, opuści gospodarstwo po swojej najbliższej wpłacie albo z końcem okresu. Wcześniej możesz ją odmrozić.';
+  }
+
+  @override
+  String get errForbidden => 'Nie masz uprawnień do tej zmiany.';
+
+  @override
+  String cycleMovesNext(String from, String to) {
+    return 'Następny okres ($from – $to) jest już otwarty. Jego koniec przesunie się do nowego cyklu.';
+  }
+
+  @override
+  String cycleMovedNext(String from, String to) {
+    return 'Następny okres trwa teraz $from – $to.';
+  }
+
+  @override
+  String get change => 'Zmień';
+
+  @override
+  String get deleteEnvelope => 'Usuń kopertę';
+
+  @override
+  String deleteEnvelopeConfirm(String name) {
+    return 'Usunąć kopertę „$name” razem z planem?';
+  }
+
+  @override
+  String inviteSent(String email) {
+    return 'Zaproszenie wysłane na $email.';
+  }
+
+  @override
+  String get closedCarriedAlone =>
+      'Te pieniądze czekają w bieżącym okresie i nadal są Twoje.';
 }

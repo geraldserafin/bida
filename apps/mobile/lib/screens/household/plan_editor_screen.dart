@@ -11,6 +11,7 @@ import '../../util/amounts.dart';
 import '../../util/money_format.dart';
 import '../../util/money_steps.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/labeled_field.dart';
 import '../../widgets/screen_header.dart';
 import '../../widgets/surface_card.dart';
 import '../../widgets/transaction_row.dart';
@@ -30,17 +31,24 @@ class PlanEditorScreen extends StatefulWidget {
 }
 
 class _PlanEditorScreenState extends State<PlanEditorScreen> {
-  late final List<EnvelopeFigures> _envelopes = [
-    for (final e in widget.summary.envelopes)
-      if (!e.archived) e,
-  ];
-  late final Map<String, TextEditingController> _fields = {
-    for (final e in _envelopes)
-      e.envelopeId: TextEditingController(
-        text: e.planMinor == 0 ? '' : amountText(e.planMinor / 100),
-      ),
-  };
+  late final List<EnvelopeFigures> _envelopes;
+  late final Map<String, TextEditingController> _fields;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _envelopes = [
+      for (final e in context.read<BudgetState>().inOrder(widget.summary))
+        if (!e.archived) e,
+    ];
+    _fields = {
+      for (final e in _envelopes)
+        e.envelopeId: TextEditingController(
+          text: e.planMinor == 0 ? '' : amountText(e.planMinor / 100),
+        ),
+    };
+  }
 
   @override
   void dispose() {
@@ -51,8 +59,17 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
   }
 
   /// The typed plan; an empty field is no plan.
-  int _typed(EnvelopeFigures e) =>
-      ((parseAmount(_fields[e.envelopeId]!.text) ?? 0) * 100).round();
+  int _typed(EnvelopeFigures e) => parseMinor(_fields[e.envelopeId]!.text) ?? 0;
+
+  String? _problem(AppLocalizations l10n, EnvelopeFigures e) {
+    final text = _fields[e.envelopeId]!.text;
+    if (text.trim().isNotEmpty && parseMinor(text) == null) {
+      return l10n.amountInvalid;
+    }
+    return _typed(e) != e.planMinor && _typed(e) < e.spentMinor
+        ? l10n.errPlanBelowSpent
+        : null;
+  }
 
   /// Wolne pieniądze once the typed plans are in: the balance less what is
   /// still to spend of every plan.
@@ -66,6 +83,8 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
   }
 
   Future<void> _save() async {
+    final l10n = AppLocalizations.of(context);
+    if (_envelopes.any((e) => _problem(l10n, e) != null)) return;
     final state = context.read<BudgetState>();
     final navigator = Navigator.of(context);
     final changed = [
@@ -117,7 +136,9 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
           child: AppButton(
             label: l10n.savePlan,
             busy: _saving,
-            onPressed: _save,
+            onPressed: _envelopes.any((e) => _problem(l10n, e) != null)
+                ? null
+                : _save,
           ),
         ),
       ),
@@ -175,6 +196,8 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
                             ].join(' · '),
                             style: theme.textTheme.bodySmall,
                           ),
+                          if (_problem(l10n, e) case final problem?)
+                            FieldError(problem),
                         ],
                       ),
                     ),

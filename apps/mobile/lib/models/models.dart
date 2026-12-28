@@ -237,6 +237,7 @@ class PeriodSummary {
     required this.estimatedSpentMinor,
     required this.balanceMinor,
     required this.plansTotalMinor,
+    required this.remainingPlansMinor,
     required this.freeMinor,
     required this.plansExceedBalance,
     required this.carryOutMinor,
@@ -254,6 +255,7 @@ class PeriodSummary {
   final int estimatedSpentMinor;
   final int balanceMinor;
   final int plansTotalMinor;
+  final int remainingPlansMinor;
 
   /// What no plan holds yet; negative: the plans exceed the balance.
   final int freeMinor;
@@ -489,6 +491,7 @@ class RecurringRule {
     this.toNextPeriod = false,
     this.incomeRuleId,
     this.active = true,
+    this.nextOn,
   });
 
   final String? id;
@@ -514,6 +517,7 @@ class RecurringRule {
   /// income rule; it has no amount or schedule of its own.
   final String? incomeRuleId;
   final bool active;
+  final DateTime? nextOn;
 
   bool get followsIncome => incomeRuleId != null;
 
@@ -534,6 +538,7 @@ class RecurringRule {
     toNextPeriod: toNextPeriod,
     incomeRuleId: incomeRuleId,
     active: active ?? this.active,
+    nextOn: nextOn,
   );
 }
 

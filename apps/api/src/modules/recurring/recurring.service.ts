@@ -22,6 +22,7 @@ import {
   todayIn,
   userOf,
   walletKey,
+  walletToday,
 } from "../ledger/ledger.module.ts";
 import {
   addRuleIncome,
@@ -29,13 +30,27 @@ import {
   pendingDays,
   runExpense,
   runTransfer,
-  walletToday,
 } from "./engine.ts";
 
+/** The next occurrence not dealt with yet, within a year. */
+const nextDay = Effect.fn("recurring.nextDay")(function* (
+  rule: RuleRow,
+  from: string,
+  to: string,
+) {
+  return (yield* pendingDays(rule, to, from))[0];
+});
+
+const present = Effect.fn("recurring.present")(function* (rule: RuleRow) {
+  const nextOn =
+    rule.active && rule.incomeRuleId === null
+      ? yield* nextDay(rule, rule.startsOn, addDays(walletToday(), 400))
+      : undefined;
+  return { ...ruleJson(rule), nextOn: nextOn ?? null };
+});
+
 export const list = Effect.fn("recurring.list")(function* (userId: UserId) {
-  return (yield* store.rulesVisibleTo(userId)).map((r) => ({
-    ...ruleJson(r),
-  }));
+  return yield* Effect.forEach(yield* store.rulesVisibleTo(userId), present);
 });
 
 /** Checks a rule against the household and envelope it names. */
@@ -161,7 +176,7 @@ export const create = Effect.fn("recurring.create")(function* (
   );
   const saved = yield* store.ruleById(id);
   if (saved === undefined) return yield* Effect.die("rule vanished");
-  return ruleJson(saved);
+  return yield* present(saved);
 });
 
 export const update = Effect.fn("recurring.update")(function* (
@@ -193,7 +208,7 @@ export const update = Effect.fn("recurring.update")(function* (
   );
   const saved = yield* store.ruleById(id);
   if (saved === undefined) return yield* Effect.die("rule vanished");
-  return ruleJson(saved);
+  return yield* present(saved);
 });
 
 /** What the rule made stays. */
@@ -209,15 +224,6 @@ export const remove = Effect.fn("recurring.remove")(function* (
       if (rule.householdId !== null) yield* refreshPlans(rule.householdId);
     }),
   );
-});
-
-/** The next occurrence not dealt with yet, within a year. */
-const nextDay = Effect.fn("recurring.nextDay")(function* (
-  rule: RuleRow,
-  from: string,
-  to: string,
-) {
-  return (yield* pendingDays(rule, to, from))[0];
 });
 
 /** Applies a rule early (F25, F26): its next occurrence, now. */

@@ -106,33 +106,60 @@ class _SetUpPrompt extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const InvitationsCard(),
-            const Align(alignment: Alignment.centerLeft, child: LogoBox()),
-            const SizedBox(height: 14),
-            Text(l10n.wizardStartTitle, style: theme.textTheme.headlineMedium),
-            const SizedBox(height: 8),
-            Text(
-              l10n.wizardStartBody,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: AppColors.of(context).textMuted,
-              ),
+    return Column(
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: IconButton(
+              tooltip: l10n.settings,
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
             ),
-            const SizedBox(height: 24),
-            AppButton(
-              label: l10n.wizardStart,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SetupWizardScreen()),
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const InvitationsCard(),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: LogoBox(),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    l10n.wizardStartTitle,
+                    style: theme.textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.wizardStartBody,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: AppColors.of(context).textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  AppButton(
+                    label: l10n.wizardStart,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const SetupWizardScreen(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

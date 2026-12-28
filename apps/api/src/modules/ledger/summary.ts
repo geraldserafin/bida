@@ -11,9 +11,11 @@ import {
   balanceOf,
   carryOf,
   freeOf,
+  planOf,
   plansTotalOf,
   remainingPlansOf,
   sharesOf,
+  spentFrom,
   spentOf,
   transfersOf,
   withdrawalsOf,
@@ -85,12 +87,10 @@ export const periodSummary = Effect.fn("summary.periodSummary")(function* (
     .filter((e) => e.archivedAt === null || used.has(e.id))
     .map((e) => {
       const plan = bank.plans.find((p) => p.envelopeId === e.id);
-      const manualMinor = plan?.manualMinor ?? 0;
       const recurringMinor = plan?.recurringMinor ?? 0;
-      const planMinor = manualMinor + recurringMinor;
-      const spentAll = bank.expenses
-        .filter((x) => x.envelopeId === e.id)
-        .reduce((s, x) => s + x.amountMinor, 0);
+      const planMinor = planOf(ledger, e.id);
+      const manualMinor = planMinor - recurringMinor;
+      const spentAll = spentFrom(ledger, e.id);
       const spentMinor = filtered
         .filter((x) => x.envelopeId === e.id)
         .reduce((s, x) => s + x.amountMinor, 0);

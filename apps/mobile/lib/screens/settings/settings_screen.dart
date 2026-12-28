@@ -63,6 +63,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await _auth.setPin(pin);
       messenger.showSnackBar(SnackBar(content: Text(l10n.pinSaved)));
     } else {
+      if (!await _askCurrentPin()) return;
       await _auth.clearPin();
       messenger.showSnackBar(SnackBar(content: Text(l10n.lockDisabled)));
     }
@@ -72,11 +73,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _changePin() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    if (!await _askCurrentPin() || !mounted) return;
     final pin = await _showPinSetup();
     if (pin == null) return;
     await _auth.setPin(pin);
     messenger.showSnackBar(SnackBar(content: Text(l10n.pinSaved)));
   }
+
+  Future<bool> _askCurrentPin() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (_) => _CurrentPinDialog(auth: _auth),
+      ) ==
+      true;
 
   Future<void> _toggleBiometric(bool enabled) async {
     await _auth.setBiometricEnabled(enabled);
@@ -131,7 +140,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _setName() async {
     final l10n = AppLocalizations.of(context);
     final state = context.read<BudgetState>();
-    final name = TextEditingController();
+    final auth = context.read<AuthState>();
+    final name = TextEditingController(text: auth.name ?? '');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -139,7 +149,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: TextField(
           controller: name,
           autofocus: true,
-          decoration: InputDecoration(helperText: l10n.yourNameHint),
+          decoration: InputDecoration(
+            helperText: l10n.yourNameHint,
+            helperMaxLines: 2,
+          ),
         ),
         actions: [
           TextButton(
@@ -156,10 +169,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final text = name.text.trim();
     name.dispose();
     if (ok != true || !mounted) return;
-    await attemptMoney(
+    final newName = text.isEmpty ? null : text;
+    final saved = await attemptMoney(
       context,
-      () => state.change((repo) => repo.setName(text.isEmpty ? null : text)),
+      () => state.change((repo) => repo.setName(newName)),
     );
+    if (saved) auth.renamed(newName);
   }
 
   /// F04: confirmed by typing the address; refused while the user owes a
@@ -206,7 +221,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context,
       () => state.repository.deleteAccount(typed),
     );
-    if (deleted) await auth.signOut();
+    if (deleted && mounted) await attemptMoney(context, auth.signOut);
   }
 
   Future<void> _signOut() async {
@@ -230,10 +245,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     // the app closes this screen once the user is signed out
-    if (confirmed == true) {
-      await signOutOfGoogle();
-      await auth.signOut();
-    }
+    if (confirmed != true || !mounted) return;
+    if (await attemptMoney(context, auth.signOut)) await signOutOfGoogle();
   }
 
   @override
@@ -266,6 +279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _Row(
                 icon: Icons.badge_outlined,
                 title: l10n.yourName,
+                subtitle: context.watch<AuthState>().name,
                 onTap: _setName,
               ),
               _Row(
@@ -475,6 +489,61 @@ class _Row extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CurrentPinDialog extends StatefulWidget {
+  const _CurrentPinDialog({required this.auth});
+
+  final AuthService auth;
+
+  @override
+  State<_CurrentPinDialog> createState() => _CurrentPinDialogState();
+}
+
+class _CurrentPinDialogState extends State<_CurrentPinDialog> {
+  final _controller = TextEditingController();
+  bool _wrong = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final ok = await widget.auth.verifyPin(_controller.text);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() => _wrong = true);
+      _controller.clear();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.currentPin),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        obscureText: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(errorText: _wrong ? l10n.wrongPin : null),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(onPressed: _submit, child: Text(l10n.confirm)),
+      ],
     );
   }
 }

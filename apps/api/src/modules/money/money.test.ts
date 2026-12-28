@@ -208,6 +208,34 @@ layer(TestLayer)("wallet, transfers and withdrawals (F31, F32)", (it) => {
     }),
   );
 
+  it.effect("an income of a later day counts from that day", () =>
+    Effect.gen(function* () {
+      const { ann } = yield* setup;
+      const later = yield* wallet.addIncome(ann.id, {
+        amountMinor: 30_000,
+        onDate: addDays(today(), 10),
+        note: null,
+        estimated: false,
+      });
+      assert.strictEqual((yield* wallet.get(ann.id)).balanceMinor, 100_000);
+      yield* wallet.updateIncome(ann.id, later.id, {
+        amountMinor: 30_000,
+        onDate: today(),
+        note: null,
+        estimated: false,
+      });
+      assert.strictEqual((yield* wallet.get(ann.id)).balanceMinor, 130_000);
+      yield* wallet.updateIncome(ann.id, later.id, {
+        amountMinor: 30_000,
+        onDate: addDays(today(), 10),
+        note: null,
+        estimated: false,
+      });
+      yield* wallet.removeIncome(ann.id, later.id);
+      assert.strictEqual((yield* wallet.get(ann.id)).balanceMinor, 100_000);
+    }),
+  );
+
   it.effect("no transfer of more than the wallet holds", () =>
     Effect.gen(function* () {
       const { ann, period } = yield* setup;
@@ -257,6 +285,47 @@ layer(TestLayer)("an expense has to fit (F08, F19)", (it) => {
         summary.envelopes.find((e) => e.envelopeId === food.id)?.planMinor,
         15_000,
       );
+    }),
+  );
+
+  it.effect("the plan grows only for as long as the expense is there", () =>
+    Effect.gen(function* () {
+      const { ann, home, food, fun, period } = yield* setup;
+      const planOf = (periodId: string, envelopeId: string) =>
+        Effect.map(
+          households.summary(ann.id, periodId),
+          (s) =>
+            s.envelopes.find((e) => e.envelopeId === envelopeId)?.planMinor,
+        );
+      yield* households.transfer(ann.id, period.id, 50_000);
+      yield* envelopes.setPlan(ann.id, period.id, food.id, 10_000);
+      const kept = yield* spend(ann.id, home.id, food.id, 25_000);
+      const gone = yield* spend(ann.id, home.id, fun.id, 5_000);
+      assert.strictEqual(kept.raisedPlanMinor, 15_000);
+      assert.strictEqual(yield* planOf(period.id, food.id), 25_000);
+      yield* expenses.remove(ann.id, gone.expense.id);
+      assert.strictEqual(yield* planOf(period.id, fun.id), 0);
+      const next = yield* households.openNextPeriod(ann.id, home.id);
+      assert.strictEqual(yield* planOf(next.id, food.id), 10_000);
+    }),
+  );
+
+  it.effect("a new title does not ask about the plan again", () =>
+    Effect.gen(function* () {
+      const { ann, home, food, fun, period } = yield* setup;
+      yield* households.transfer(ann.id, period.id, 10_000);
+      const { expense } = yield* spend(ann.id, home.id, food.id, 8_000);
+      yield* envelopes.setPlan(ann.id, period.id, fun.id, 9_000);
+      const renamed = yield* expenses.update(ann.id, expense.id, {
+        envelopeId: food.id,
+        amountMinor: 8_000,
+        spentAt: expense.spentAt,
+        title: "Biedronka",
+        forWhom: null,
+        forWhomUserId: null,
+      });
+      assert.strictEqual(renamed.expense.title, "Biedronka");
+      assert.strictEqual(renamed.raisedPlanMinor, 0);
     }),
   );
 
@@ -460,6 +529,30 @@ layer(TestLayer)("closing a period (F24, F35) and shares (F33)", (it) => {
     }),
   );
 
+  it.effect("alone, what is left stays the money of that person", () =>
+    Effect.gen(function* () {
+      const { ann, bob, home, food, period } = yield* setup;
+      yield* households.transfer(ann.id, period.id, 30_000);
+      yield* spend(ann.id, home.id, food.id, 10_000);
+      yield* endYesterday(home.id);
+      yield* sync.run(ann.id);
+      const current = (yield* households.get(ann.id, home.id)).current;
+      const summary = yield* households.summary(ann.id, current.id);
+      assert.strictEqual(summary.carryInMinor, 20_000);
+      assert.strictEqual(summary.nobodyLeftMinor, 0);
+      assert.strictEqual(summary.shares[0]?.shareMinor, 20_000);
+      yield* households.withdraw(ann.id, current.id, 5_000);
+      assert.strictEqual((yield* wallet.get(ann.id)).balanceMinor, 75_000);
+      yield* join(ann.id, home.id, bob);
+      assert.deepStrictEqual(
+        (yield* members.list(ann.id, home.id)).map((m) => m.shareMinor),
+        [15_000, 0],
+      );
+      yield* households.remove(ann.id, home.id);
+      assert.strictEqual((yield* wallet.get(ann.id)).balanceMinor, 90_000);
+    }),
+  );
+
   it.effect("a closed period is frozen; only the title changes", () =>
     Effect.gen(function* () {
       const { ann, home, food, period } = yield* setup;
@@ -654,6 +747,28 @@ layer(TestLayer)("the app start (F25, F26, F34)", (it) => {
         unconfirmedMinor: 0,
       });
       void home;
+    }),
+  );
+
+  it.effect("an income taken early comes in today, once per occurrence", () =>
+    Effect.gen(function* () {
+      const { ann } = yield* setup;
+      const pay = yield* recurring.create(
+        ann.id,
+        rule({ kind: "income", amountMinor: 50_000 }),
+      );
+      assert.strictEqual(pay.nextOn, today());
+      yield* sync.run(ann.id);
+      const next = (yield* recurring.list(ann.id))[0]?.nextOn;
+      assert.isTrue(next != null && next > today());
+      yield* recurring.apply(ann.id, pay.id, null);
+      const entry = (yield* wallet.entries(ann.id)).find(
+        (e) => e.ruleId === pay.id,
+      );
+      assert.strictEqual(entry?.onDate, today());
+      assert.strictEqual((yield* wallet.get(ann.id)).balanceMinor, 200_000);
+      const after = (yield* recurring.list(ann.id))[0]?.nextOn;
+      assert.isTrue(after != null && next != null && after > next);
     }),
   );
 
@@ -955,6 +1070,23 @@ layer(TestLayer)("the change log (F37)", (it) => {
       assert.strictEqual(
         summary.envelopes.find((e) => e.envelopeId === food.id)?.planMinor,
         0,
+      );
+    }),
+  );
+
+  it.effect("what is gone is not offered to undo", () =>
+    Effect.gen(function* () {
+      const { ann, home, food, period } = yield* setup;
+      yield* households.transfer(ann.id, period.id, 100_000);
+      const { expense } = yield* spend(ann.id, home.id, food.id, 1_000);
+      yield* expenses.remove(ann.id, expense.id);
+      assert.deepStrictEqual(
+        (yield* log.list(ann.id, home.id)).map((e) => [e.summary, e.canUndo]),
+        [
+          ["Usunięto wydatek 10,00 zł · Jedzenie", true],
+          ["Wydatek 10,00 zł · Jedzenie", false],
+          ["Przelew z portfela: 1\u00a0000,00 zł", true],
+        ],
       );
     }),
   );

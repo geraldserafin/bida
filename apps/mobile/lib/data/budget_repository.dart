@@ -494,8 +494,11 @@ class BudgetRepository {
         return (applied: r.applied, todo: r.todo);
       });
 
-  Future<void> applyAllRules(String householdId) =>
-      guard(() => _api.recurring.recurringApplyAll(id: householdId));
+  Future<({int applied, int todo})> applyAllRules(String householdId) =>
+      guard(() async {
+        final r = await _api.recurring.recurringApplyAll(id: householdId);
+        return (applied: r.applied, todo: r.todo);
+      });
 
   // -------------------------------------------------------------------- account
 
@@ -596,6 +599,7 @@ class BudgetRepository {
     estimatedSpentMinor: s.estimatedSpentMinor,
     balanceMinor: s.balanceMinor,
     plansTotalMinor: s.plansTotalMinor,
+    remainingPlansMinor: s.remainingPlansMinor,
     freeMinor: s.freeMinor,
     plansExceedBalance: s.plansExceedBalance,
     carryOutMinor: s.carryOutMinor,
@@ -753,6 +757,7 @@ class BudgetRepository {
     toNextPeriod: r.target == api.RecurringRuleTarget.next,
     incomeRuleId: r.incomeRuleId,
     active: r.active,
+    nextOn: r.nextOn == null ? null : parseDay(r.nextOn!),
   );
 
   static api.SaveRule _saveRule(RecurringRule r) => api.SaveRule(

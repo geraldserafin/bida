@@ -86,7 +86,8 @@ class PeriodScreen extends StatelessWidget {
                   child: SurfaceCard(
                     child: EnvelopeBar(
                       color: e.envelope.displayColor,
-                      name: '${e.name} · ${e.sharePercent.toStringAsFixed(1)}%',
+                      name:
+                          '${e.name} · ${e.sharePercent.toStringAsFixed(1).replaceAll('.', ',')}%',
                       amounts:
                           '${formatPlain(e.spentMinor / 100)} / ${formatMinor(e.planMinor)}',
                       fraction: e.fraction.clamp(0, 1).toDouble(),

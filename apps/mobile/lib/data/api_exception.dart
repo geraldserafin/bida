@@ -47,6 +47,8 @@ class ApiException implements Exception {
   /// For `PlanTooSmall`: by how much the plan is too small.
   int? get planShortMinor => details['planShortMinor'] as int?;
 
+  int? get freeMinor => details['freeMinor'] as int?;
+
   /// For `PlanTooSmall` and `NotEnoughInPeriod`: the balance of the period.
   int? get balanceMinor => details['balanceMinor'] as int?;
 

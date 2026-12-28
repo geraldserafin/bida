@@ -293,7 +293,7 @@ abstract class AppLocalizations {
   /// No description provided for @biometricReason.
   ///
   /// In en, this message translates to:
-  /// **'Authenticate to unlock Money Planner'**
+  /// **'Unlock Bida'**
   String get biometricReason;
 
   /// No description provided for @pinSaved.
@@ -563,13 +563,13 @@ abstract class AppLocalizations {
   /// No description provided for @consent.
   ///
   /// In en, this message translates to:
-  /// **'I accept the information on processing my data (e-mail, name, budget data).'**
+  /// **'Bida stores your e-mail address, your name and your budget data so the app can work. Members of your households see your name or address and what you do in the household; only you see your wallet. You can delete your account and data in Settings.'**
   String get consent;
 
   /// No description provided for @consentRequired.
   ///
   /// In en, this message translates to:
-  /// **'Tick the consent to sign in.'**
+  /// **'Without your consent we cannot sign you in.'**
   String get consentRequired;
 
   /// No description provided for @recurringTab.
@@ -593,7 +593,7 @@ abstract class AppLocalizations {
   /// No description provided for @wizardStartBody.
   ///
   /// In en, this message translates to:
-  /// **'Five short steps: envelopes, sharing, income, bills and putting the money into envelopes.'**
+  /// **'A few short steps: a household, its envelopes, your first income and a transfer.'**
   String get wizardStartBody;
 
   /// No description provided for @wizardStart.
@@ -647,7 +647,7 @@ abstract class AppLocalizations {
   /// No description provided for @applyAllExpenses.
   ///
   /// In en, this message translates to:
-  /// **'Apply all recurring expenses: {name}'**
+  /// **'Apply all in “{name}”'**
   String applyAllExpenses(String name);
 
   /// No description provided for @applyEstimateHint.
@@ -983,7 +983,7 @@ abstract class AppLocalizations {
   /// No description provided for @errMemberFrozen.
   ///
   /// In en, this message translates to:
-  /// **'You are frozen in this household: even out your share to spend again.'**
+  /// **'The owner froze you in this household, so you cannot add expenses. Only an owner can unfreeze you.'**
   String get errMemberFrozen;
 
   /// No description provided for @errNegativeShare.
@@ -1697,8 +1697,8 @@ abstract class AppLocalizations {
   /// No description provided for @withdrawHint.
   ///
   /// In en, this message translates to:
-  /// **'At most your share and at most what is in the piggy bank.'**
-  String get withdrawHint;
+  /// **'You can withdraw at most {amount}.'**
+  String withdrawHint(String amount);
 
   /// No description provided for @withdrawalFrom.
   ///
@@ -1973,7 +1973,7 @@ abstract class AppLocalizations {
   /// No description provided for @piggyBalanceShort.
   ///
   /// In en, this message translates to:
-  /// **'Piggy bank balance: {amount} · tap for details'**
+  /// **'Piggy bank balance: {amount} (free + left in the plans)'**
   String piggyBalanceShort(String amount);
 
   /// No description provided for @changePlan.
@@ -2131,6 +2131,312 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signed in'**
   String get signedInLabel;
+
+  /// No description provided for @amountInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not an amount. Type e.g. 1300 or 1300.50.'**
+  String get amountInvalid;
+
+  /// No description provided for @chooseEnvelope.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an envelope'**
+  String get chooseEnvelope;
+
+  /// No description provided for @enterName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name'**
+  String get enterName;
+
+  /// No description provided for @back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
+  /// No description provided for @add.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get add;
+
+  /// No description provided for @customEnvelope.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own envelope'**
+  String get customEnvelope;
+
+  /// No description provided for @customEnvelopeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Savings'**
+  String get customEnvelopeHint;
+
+  /// No description provided for @householdNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a household with this name'**
+  String get householdNameTaken;
+
+  /// No description provided for @firstPeriodEndOn.
+  ///
+  /// In en, this message translates to:
+  /// **'The first period ends on {date}'**
+  String firstPeriodEndOn(String date);
+
+  /// No description provided for @wizardStopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop here?'**
+  String get wizardStopTitle;
+
+  /// No description provided for @wizardStopBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has been saved yet. The household is created after the last step.'**
+  String get wizardStopBody;
+
+  /// No description provided for @wizardStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get wizardStop;
+
+  /// No description provided for @consentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data in Bida'**
+  String get consentTitle;
+
+  /// No description provided for @consentAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'I accept'**
+  String get consentAccept;
+
+  /// No description provided for @codeResent.
+  ///
+  /// In en, this message translates to:
+  /// **'A new code is on its way. The old one no longer works.'**
+  String get codeResent;
+
+  /// No description provided for @tooManyCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many codes in one hour. Use the last one or try again later.'**
+  String get tooManyCodes;
+
+  /// No description provided for @loginLinkUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This link was already used or has expired. Send yourself a new code.'**
+  String get loginLinkUsed;
+
+  /// No description provided for @currentPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Current PIN'**
+  String get currentPin;
+
+  /// No description provided for @forgotPin.
+  ///
+  /// In en, this message translates to:
+  /// **'I forgot my PIN'**
+  String get forgotPin;
+
+  /// No description provided for @forgotPinBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We will sign you out and remove the PIN from this device. You can sign in again with a code from an e-mail.'**
+  String get forgotPinBody;
+
+  /// No description provided for @forgotPinAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out and remove the PIN'**
+  String get forgotPinAction;
+
+  /// No description provided for @ruleNext.
+  ///
+  /// In en, this message translates to:
+  /// **'next: {day}'**
+  String ruleNext(String day);
+
+  /// No description provided for @applyEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is due on {day}. Add {amount} already today?'**
+  String applyEarly(String name, String day, String amount);
+
+  /// No description provided for @applyEstimateOn.
+  ///
+  /// In en, this message translates to:
+  /// **'It is due on {day}. Enter the real amount.'**
+  String applyEstimateOn(String day);
+
+  /// No description provided for @appliedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Added: {applied}.'**
+  String appliedCount(int applied);
+
+  /// No description provided for @appliedCountTodo.
+  ///
+  /// In en, this message translates to:
+  /// **'Added: {applied}, waiting on the to-do list: {todo}.'**
+  String appliedCountTodo(int applied, int todo);
+
+  /// No description provided for @plannedIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'planned'**
+  String get plannedIncome;
+
+  /// No description provided for @noExpensesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No expenses in this household yet.'**
+  String get noExpensesYet;
+
+  /// No description provided for @closedOnlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This period is closed: you can only change the title.'**
+  String get closedOnlyTitle;
+
+  /// No description provided for @shareWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'You will spend more than you have in this piggy bank: your share will be {amount}.'**
+  String shareWarning(String amount);
+
+  /// No description provided for @forWhomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a note to filter by. It does not split the cost.'**
+  String get forWhomHint;
+
+  /// No description provided for @stepPlanPartlyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan of the envelope is {short} short and only {free} is free.'**
+  String stepPlanPartlyBody(String short, String free);
+
+  /// No description provided for @broughtAndRaised.
+  ///
+  /// In en, this message translates to:
+  /// **'{transfer} came from the wallet, the plan went up by {raised}.'**
+  String broughtAndRaised(String transfer, String raised);
+
+  /// No description provided for @brought.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} came from the wallet.'**
+  String brought(String amount);
+
+  /// No description provided for @remainingPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'Left in the plans'**
+  String get remainingPlans;
+
+  /// No description provided for @planNoMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no money here yet. Transfer some from the wallet to start planning.'**
+  String get planNoMoney;
+
+  /// No description provided for @leftoverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What is left after {date} goes on to the next period as everybody\'s money. It cannot go back to a wallet then.'**
+  String leftoverHint(String date);
+
+  /// No description provided for @withdrawNobodys.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody\'s money ({amount}) cannot be withdrawn.'**
+  String withdrawNobodys(String amount);
+
+  /// No description provided for @deleteHouseholdLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody\'s money ({amount}) will be lost.'**
+  String deleteHouseholdLost(String amount);
+
+  /// No description provided for @evenOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Even out your share first'**
+  String get evenOutTitle;
+
+  /// No description provided for @evenOutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You spent {amount} more than you put in. Pay it in from the wallet and you can leave.'**
+  String evenOutBody(String amount);
+
+  /// No description provided for @evenOutAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay in {amount}'**
+  String evenOutAction(String amount);
+
+  /// No description provided for @freezeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze {name}? This person will not be able to add expenses. Once their share is not negative, they leave the household after their next transfer or when the period ends. You can unfreeze them before that.'**
+  String freezeConfirm(String name);
+
+  /// No description provided for @errForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You may not make this change.'**
+  String get errForbidden;
+
+  /// No description provided for @cycleMovesNext.
+  ///
+  /// In en, this message translates to:
+  /// **'The next period ({from} – {to}) is already open. Its end will move to fit the new cycle.'**
+  String cycleMovesNext(String from, String to);
+
+  /// No description provided for @cycleMovedNext.
+  ///
+  /// In en, this message translates to:
+  /// **'The next period is now {from} – {to}.'**
+  String cycleMovedNext(String from, String to);
+
+  /// No description provided for @change.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get change;
+
+  /// No description provided for @deleteEnvelope.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete envelope'**
+  String get deleteEnvelope;
+
+  /// No description provided for @deleteEnvelopeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the envelope “{name}” and its plan?'**
+  String deleteEnvelopeConfirm(String name);
+
+  /// No description provided for @inviteSent.
+  ///
+  /// In en, this message translates to:
+  /// **'The invitation went to {email}.'**
+  String inviteSent(String email);
+
+  /// No description provided for @closedCarriedAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'This money is waiting in the current period and is still yours.'**
+  String get closedCarriedAlone;
 }
 
 class _AppLocalizationsDelegate

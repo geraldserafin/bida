@@ -26,6 +26,7 @@ RecurringRule _$RecurringRuleFromJson(Map<String, dynamic> json) =>
           : RecurringRuleTarget.fromJson(json['target'] as String),
       incomeRuleId: json['incomeRuleId'] as String?,
       active: json['active'] as bool,
+      nextOn: json['nextOn'] as String?,
     );
 
 Map<String, dynamic> _$RecurringRuleToJson(RecurringRule instance) =>
@@ -46,6 +47,7 @@ Map<String, dynamic> _$RecurringRuleToJson(RecurringRule instance) =>
       'target': _$RecurringRuleTargetEnumMap[instance.target],
       'incomeRuleId': instance.incomeRuleId,
       'active': instance.active,
+      'nextOn': instance.nextOn,
     };
 
 const _$RuleKindEnumMap = {

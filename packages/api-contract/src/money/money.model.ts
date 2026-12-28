@@ -439,6 +439,7 @@ export const RecurringRule = Schema.Struct({
   /** Transfers: the income rule whose every certain occurrence goes on whole. */
   incomeRuleId: Schema.NullOr(Uuid),
   active: Schema.Boolean,
+  nextOn: Schema.NullOr(IsoDate),
 }).annotate({ identifier: "RecurringRule" });
 export type RecurringRule = typeof RecurringRule.Type;
 

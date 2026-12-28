@@ -22,6 +22,7 @@ class LabeledField extends StatelessWidget {
     this.autofillHints,
     this.inputFormatters,
     this.textInputAction,
+    this.errorText,
   });
 
   final String label;
@@ -39,6 +40,7 @@ class LabeledField extends StatelessWidget {
   final Iterable<String>? autofillHints;
   final List<TextInputFormatter>? inputFormatters;
   final TextInputAction? textInputAction;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +65,11 @@ class LabeledField extends StatelessWidget {
           inputFormatters: inputFormatters,
           textInputAction: textInputAction,
           style: TextStyle(fontSize: 16, height: 1.5, color: c.text),
-          decoration: InputDecoration(hintText: hint, suffixText: suffixText),
+          decoration: InputDecoration(
+            hintText: hint,
+            suffixText: suffixText,
+            errorText: errorText,
+          ),
         ),
       ],
     );
@@ -87,6 +93,21 @@ class FieldLabel extends StatelessWidget {
       ),
     );
   }
+}
+
+class FieldError extends StatelessWidget {
+  const FieldError(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Text(
+      text,
+      style: TextStyle(color: AppColors.of(context).danger, fontSize: 12),
+    ),
+  );
 }
 
 /// An upper-case caption above a section ("Nadtytuł").

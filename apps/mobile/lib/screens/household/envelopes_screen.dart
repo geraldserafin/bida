@@ -73,6 +73,13 @@ class EnvelopesScreen extends StatelessWidget {
       );
       return;
     }
+    final sure = await confirmDanger(
+      context,
+      title: l10n.deleteEnvelope,
+      body: l10n.deleteEnvelopeConfirm(e.name),
+      action: l10n.delete,
+    );
+    if (!sure) return;
     try {
       await state.change((repo) => repo.deleteEnvelope(e.id));
     } on ApiException catch (error) {
@@ -103,6 +110,7 @@ class EnvelopesScreen extends StatelessWidget {
     if (household == null) return;
     final name = TextEditingController(text: existing?.name ?? '');
     var color = existing?.color ?? envelopeColorPalette.first;
+    String? error;
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -115,7 +123,10 @@ class EnvelopesScreen extends StatelessWidget {
                 controller: name,
                 autofocus: true,
                 maxLength: 30,
-                decoration: InputDecoration(labelText: l10n.name),
+                decoration: InputDecoration(
+                  labelText: l10n.name,
+                  errorText: error,
+                ),
               ),
               Wrap(
                 spacing: 6,
@@ -144,7 +155,9 @@ class EnvelopesScreen extends StatelessWidget {
               child: Text(l10n.cancel),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
+              onPressed: () => name.text.trim().isEmpty
+                  ? setState(() => error = l10n.enterName)
+                  : Navigator.of(ctx).pop(true),
               child: Text(l10n.save),
             ),
           ],

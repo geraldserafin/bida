@@ -14,7 +14,7 @@ Każda osoba ma prywatny **portfel**. Wpisuje do niego **wpływy**, a potem **pr
 
 Gospodarstwo dzieli czas na **okresy**, na przykład miesiące. Każdy okres to osobna **skarbonka** z własnym saldem i z **planami kopert**. Wydatek zużywa plan swojej koperty i saldo skarbonki bieżącego okresu.
 
-Po końcu okresu to, co zostało w skarbonce, przechodzi do następnego okresu jako **pieniądze niczyje**. Nic nie wraca do portfeli.
+Po końcu okresu to, co zostało w skarbonce, przechodzi do następnego okresu jako **pieniądze niczyje**. Nic nie wraca do portfeli. Wyjątek: w gospodarstwie jednoosobowym reszta zostaje udziałem tej osoby i można ją wycofać.
 
 Udział każdej osoby w skarbonce to: jej przelewy − jej wycofania − jej wydatki ponad pieniądze niczyje.
 
@@ -22,19 +22,20 @@ Udział każdej osoby w skarbonce to: jej przelewy − jej wycofania − jej wyd
 
 | Pojęcie | Wzór / zasada |
 |---|---|
-| Saldo portfela | wpływy − przelewy + wycofania (+ zwroty udziałów) |
-| „w tym niepotwierdzone” | suma wpływów szacowanych |
+| Saldo portfela | wpływy z datą nie późniejszą niż dziś − przelewy + wycofania (+ zwroty udziałów) |
+| „w tym niepotwierdzone” | suma wpływów szacowanych, które już się liczą do salda |
 | Saldo skarbonki | przelewy − wycofania + niewydane z poprzedniego okresu − wydatki |
-| Plan koperty | część ręczna + część cykliczna (kwota reguły × liczba wystąpień w okresie) |
+| Plan koperty | większa z kwot: część ręczna + część cykliczna (kwota reguły × liczba wystąpień w okresie) albo to, co już wydano |
 | Pozostała część planów | Σ po kopertach max(plan − wydane, 0) |
 | Wolne pieniądze | saldo skarbonki − pozostała część planów; ujemne oznacza „Plan przekracza saldo gospodarstwa” |
-| Udział | przelewy osoby − jej wycofania − oddane (wyjście) − jej wydatki ponad pieniądze niczyje |
+| Udział | przelewy osoby + jej reszta z poprzedniego okresu (gospodarstwo jednoosobowe) − jej wycofania − oddane (wyjście) − jej wydatki ponad pieniądze niczyje |
 | Pieniądze niczyje | niewydane z poprzedniego okresu + udziały oddane przy wyjściu |
 
 Wszystkie kwoty są liczbami całkowitymi w groszach. Arytmetyka leży w czystym module `apps/api/src/modules/ledger/money.ts`, bez bazy, i ma testy jednostkowe w `ledger.test.ts`.
 
 ## Portfel (F31, F32)
 
+- Wpływ z przyszłą datą jest na liście jako „zaplanowany”, a do salda wchodzi w swoim dniu. Dni liczą się w `Europe/Warsaw` (`walletToday`).
 - Portfel nie schodzi poniżej zera. Wyjątki są dwa:
   - wydatek zatwierdzony mimo pustego portfela (krok 3 z F08),
   - korekta wpływu w dół.
@@ -69,7 +70,7 @@ Wszystkie kwoty są liczbami całkowitymi w groszach. Arytmetyka leży w czystym
 
 - Koperty tworzą się w gospodarstwie, jako płaska lista bez podkopert. Nowe gospodarstwo dostaje 7 domyślnych kopert. Nazwa koperty jest unikalna bez względu na wielkość liter (409 `DuplicateEnvelopeName`).
 - Kopertę z wydatkami archiwizuje się zamiast usuwać (409 `EnvelopeHasExpenses`). Archiwizacja obniża plan w otwartych okresach do kwoty już wydanej. Ostatniej aktywnej koperty nie da się usunąć ani zarchiwizować (409 `LastEnvelope`).
-- Plan ustawia dowolny członek, jako jedną kwotę. Serwer odejmuje od niej część cykliczną, a resztę zapisuje jako część ręczną (`plans.manual_minor`). Plan nie może zejść poniżej kwoty wydanej (409 `PlanBelowSpent`). Suma planów może przekroczyć saldo skarbonki; wtedy `plansExceedBalance` w zestawieniu jest `true`.
+- Plan ustawia dowolny członek, jako jedną kwotę. Serwer odejmuje od niej część cykliczną, a resztę zapisuje jako część ręczną (`plans.manual_minor`). Plan nie może zejść poniżej kwoty wydanej (409 `PlanBelowSpent`). Podwyżka spowodowana wydatkiem nie zapisuje się w `plans`: liczy ją `planOf` z wydatków. Znika więc razem z wydatkiem i nie kopiuje się na następny okres. Suma planów może przekroczyć saldo skarbonki; wtedy `plansExceedBalance` w zestawieniu jest `true`.
 - Przy otwarciu nowego okresu część ręczna kopiuje się z poprzedniego, a część cykliczna liczy się od nowa (`createPeriod`). Zmiana reguł, okresów albo kopert wywołuje `refreshPlans`.
 
 ## Wydatek i kroki z F08
@@ -96,7 +97,7 @@ Uprawnienia: autor zmienia swój wydatek, właściciel także cudze. Zamrożony 
 - **Wyjście** (`POST /households/:id/leave`): `withdraw: true` wycofuje udziały do portfela, a `false` zostawia je jako pieniądze niczyje (ruch `forfeit`). Ostatni właściciel musi najpierw nadać rolę komuś innemu (409 `LastOwner`). Wyjście ostatniego członka usuwa gospodarstwo.
 - **Usunięcie członka** przez właściciela zwraca jego dodatni udział do jego portfela (wpis `return`).
 - **Zamrożenie**: właściciel może zamrozić członka. Zamrożony nie wydaje. Gdy jego udział we wszystkich otwartych okresach przestanie być ujemny, zostaje usunięty: po jego przelewie albo przy zamknięciu okresu.
-- **Usunięcie gospodarstwa**: dodatnie udziały wracają do portfeli. Pieniądze niczyje przepadają razem z gospodarstwem.
+- **Usunięcie gospodarstwa**: dodatnie udziały wracają do portfeli. Pieniądze niczyje przepadają razem z gospodarstwem, a aplikacja podaje przed usunięciem ich kwotę. W gospodarstwie jednoosobowym wracają do portfela tej osoby.
 - **Usunięcie konta** (`POST /account/delete`) wymaga wpisania adresu e-mail. Gospodarstwa, w których użytkownik był sam, znikają. W pozostałych jego dodatnie udziały zostają jako pieniądze niczyje, a jeśli był ostatnim właścicielem, rolę dostaje członek z najdłuższym stażem. Portfel, wpływy i reguły użytkownika znikają razem z kontem.
 
 ## Reguły cykliczne (F25, F26, F27)
@@ -108,7 +109,8 @@ Reguła ma rodzaj: `income` (do portfela), `transfer` (portfel → okres) albo `
 - Przelew może iść za regułą wpływu (`incomeRuleId`, migracja `0002_linked_transfer`). Nie ma wtedy własnej kwoty ani harmonogramu i nie stosuje się go ręcznie. Gdy wystąpienie wpływu staje się pewne, cała jego kwota przelewa się z tym samym dniem wystąpienia. Dzieje się tak, gdy wpływ wchodzi ze znaną kwotą (przy otwarciu aplikacji albo przy ręcznym zastosowaniu) albo gdy szacunek zostaje potwierdzony. Usunięcie reguły wpływu usuwa przelewy, które za nią idą.
 - Wydatek cykliczny dolicza się do planu swojej koperty. Dodaje się w swoim dniu. Krok 2 z F08 działa przy tym sam. Wydatek, który się nie mieści, trafia do `expense_not_fit`. Wydatek szacowany zapisuje się od razu i czeka w `expense_estimate` na potwierdzenie, ale tylko do końca okresu. Po zamknięciu zostaje z kwotą szacowaną.
 - Wystąpienie z okresu, który zamknął się, zanim ktoś otworzył aplikację, trafia do `expense_missed`. Można je dodać w bieżącym okresie.
-- Wcześniejsze zastosowanie reguły: `POST /recurring-rules/:id/apply`. Wszystkie wydatki cykliczne gospodarstwa z bieżącego okresu: `POST /households/:id/recurring-rules/apply`.
+- Pole `nextOn` reguły to dzień jej następnego wystąpienia, którego jeszcze nie obsłużono (`null` dla reguły wyłączonej albo idącej za wpływem). Aplikacja pokazuje go i pyta, zanim zastosuje regułę przed czasem.
+- Wcześniejsze zastosowanie reguły: `POST /recurring-rules/:id/apply`. Wpływ wchodzi wtedy z dzisiejszą datą, a wystąpienie zostaje przy swoim dniu. Wszystkie wydatki cykliczne gospodarstwa z bieżącego okresu: `POST /households/:id/recurring-rules/apply`.
 - Każde wystąpienie zapisuje się w `rule_occurrences` ze stanem `done`, `todo` albo `missed`, i to przed wykonaniem. Unikalne indeksy po (`rule_id`, `occurrence_on`) na wydatkach, ruchach, wpływach i zadaniach dodatkowo gwarantują, że nic nie wykona się dwa razy.
 
 ## Otwarcie aplikacji (F34, F35)
@@ -140,6 +142,8 @@ Sprawy portfela (`user_id`) widzi tylko jego właściciel. Sprawy gospodarstwa w
 | Koniec okresu | właściciel |
 | Plany, koperty | każdy członek |
 
+Log nie proponuje cofnięcia, gdy nie ma już czego cofać, na przykład gdy dodany wydatek został usunięty.
+
 Cofnięcie przechodzi te same walidacje co zwykła zmiana. Jeśli łamie regułę, serwer odpowiada 409, a zmiana nie jest cofana.
 
 ## Pulpit (F38)
@@ -157,7 +161,7 @@ periods(starts_on, ends_on, closed_at, carry_out_minor)
 period_summary_seen(period_id, user_id)
 envelopes(household_id, name, color, icon, position, archived_at)
 plans(period_id, envelope_id, manual_minor, recurring_minor)
-period_moves(kind: transfer|withdrawal|carry|forfeit, user_id NULL = niczyje, rule_id, occurrence_on)
+period_moves(kind: transfer|withdrawal|carry|forfeit, user_id NULL = niczyje; carry z user_id = reszta jedynej osoby, rule_id, occurrence_on)
 expenses(period_id, envelope_id, created_by, author_name, spent_at, title,
          for_whom, for_whom_user_id, for_whom_name, estimated, rule_id, occurrence_on)
 wallet_entries(kind: income|transfer|withdrawal|return, estimated, move_id, household_name)
@@ -168,7 +172,7 @@ todo_items(kind, user_id | household_id, period_id, rule_id, ref_id, amount_mino
 change_log(household_id, period_id, action, entity_id, before, after, undone_at)
 ```
 
-Jedna migracja bazowa: `apps/api/src/platform/migrations/0001_base.ts`. Salda nie są przechowywane; liczy je `ledger/money.ts` na podstawie ruchów, wydatków i planów jednego okresu. Wyjątkiem jest `carry_out_minor` zamkniętego okresu, bo ten okres jest zamrożony.
+Migracja bazowa: `apps/api/src/platform/migrations/0001_base.ts`. Migracja `0003_carry_of_one` pozwala ruchowi `carry` mieć właściciela i przypisuje resztę z otwartych okresów w gospodarstwach jednoosobowych. Salda nie są przechowywane; liczy je `ledger/money.ts` na podstawie ruchów, wydatków i planów jednego okresu. Wyjątkiem jest `carry_out_minor` zamkniętego okresu, bo ten okres jest zamrożony.
 
 Równoległe zmiany porządkują blokady doradcze Postgresa na portfel (`w:<user>`) i gospodarstwo (`h:<household>`). Operacja bierze wszystkie potrzebne blokady naraz i w stałej kolejności (`store.lock`), więc dwie operacje nie zakleszczają się.
 
@@ -187,12 +191,15 @@ Dokumentacja nie rozstrzygnęła tych spraw. Przyjęliśmy poniższe ustalenia; 
 | 7 | Częstotliwość reguł | co miesiąc w dniu 1–31 albo co N tygodni od daty | `occurrences` |
 | 8 | Zaproszenia | przyjęcie od razu robi członkiem (bez zatwierdzania przez właściciela), ważne 7 dni | `members.service.ts` |
 | 9 | Przelew cykliczny na następny okres, gdy ten nie jest otwarty | `/sync` otwiera następny okres | `targetPeriod` |
-| 10 | Usunięcie gospodarstwa | dodatnie udziały wracają do portfeli, pieniądze niczyje przepadają | `removeHousehold` |
+| 10 | Usunięcie gospodarstwa | dodatnie udziały wracają do portfeli, pieniądze niczyje przepadają; przy jednej osobie wracają do niej | `removeHousehold` |
 | 11 | Migracje | `0001`–`0012` zastąpione przez `0001_base`; wymaga wyczyszczenia bazy razem z `effect_sql_migrations` | `wipe-database.sql` |
 | 12 | Twórca reguły wydatku wychodzi z gospodarstwa | jego reguły w tym gospodarstwie się wyłączają | `deactivateRulesOf` |
 | 13 | Wpływy portfela nie mają strefy gospodarstwa | dni liczą się w `Europe/Warsaw` | `walletToday` |
 | 14 | Przelew „cały wpływ” przy wpływie szacowanym | czeka na potwierdzenie i przelewa prawdziwą kwotę; późniejsza edycja wpływu już niczego nie przelewa | `runLinked` |
 | 15 | Reguła wpływu, za którą idzie przelew, zostaje usunięta | przelew też znika (nie zaczyna przelewać starej kwoty sam) | `ON DELETE CASCADE` |
+| 16 | Reszta okresu w gospodarstwie jednoosobowym | zostaje udziałem tej osoby, także gdy później ktoś dołączy | `closeDue`, `sharesOf` |
+| 17 | Automatyczna podwyżka planu | trwa tyle, co wydatek; nie przechodzi na następny okres | `planOf` |
+| 18 | Wpływ z przyszłą datą | liczy się do salda od swojego dnia | `walletOf`, `countedMinor` |
 
 ## Wdrożenie
 

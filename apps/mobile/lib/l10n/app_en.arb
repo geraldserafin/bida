@@ -39,7 +39,7 @@
   "unlock": "Unlock",
   "unlockTitle": "Enter your PIN",
   "useBiometrics": "Use biometrics",
-  "biometricReason": "Authenticate to unlock Money Planner",
+  "biometricReason": "Unlock Bida",
   "pinSaved": "PIN saved",
   "lockDisabled": "App lock disabled",
   "general": "General",
@@ -98,12 +98,12 @@
   "codeFieldLabel": "Code from the e-mail (6 digits)",
   "codeValidity": "The code is valid for 15 minutes. Didn't get it?",
   "resendShort": "Send again",
-  "consent": "I accept the information on processing my data (e-mail, name, budget data).",
-  "consentRequired": "Tick the consent to sign in.",
+  "consent": "Bida stores your e-mail address, your name and your budget data so the app can work. Members of your households see your name or address and what you do in the household; only you see your wallet. You can delete your account and data in Settings.",
+  "consentRequired": "Without your consent we cannot sign you in.",
   "recurringTab": "Recurring",
   "addExpenseShort": "+ Expense",
   "wizardStartTitle": "Let's set up your budget",
-  "wizardStartBody": "Five short steps: envelopes, sharing, income, bills and putting the money into envelopes.",
+  "wizardStartBody": "A few short steps: a household, its envelopes, your first income and a transfer.",
   "wizardStart": "Let's start",
   "descriptionOptional": "Description (optional)",
   "descriptionHint": "e.g. groceries",
@@ -112,7 +112,7 @@
   "allPeriods": "All periods",
   "anyAuthor": "Any author",
   "appliedToTodo": "It did not fit and went to the to-do list.",
-  "applyAllExpenses": "Apply all recurring expenses: {name}",
+  "applyAllExpenses": "Apply all in “{name}”",
   "@applyAllExpenses": {
     "placeholders": {
       "name": {
@@ -248,7 +248,7 @@
   "errInvalidPeriodEnd": "The end cannot be before today or run into the next period.",
   "errLastEnvelope": "A household needs at least one active envelope.",
   "errLastOwner": "A household needs at least one owner. Give the role to somebody else first.",
-  "errMemberFrozen": "You are frozen in this household: even out your share to spend again.",
+  "errMemberFrozen": "The owner froze you in this household, so you cannot add expenses. Only an owner can unfreeze you.",
   "errNegativeShare": "A negative share has to be evened out first: {list}",
   "@errNegativeShare": {
     "placeholders": {
@@ -609,7 +609,7 @@
   "walletUnconfirmedLabel": "of it unconfirmed",
   "weekly": "Every N weeks",
   "withdraw": "Withdraw",
-  "withdrawHint": "At most your share and at most what is in the piggy bank.",
+  "withdrawHint": "You can withdraw at most {amount}.",
   "withdrawalFrom": "Withdrawal: {name}",
   "@withdrawalFrom": {
     "placeholders": {
@@ -707,7 +707,7 @@
   },
   "previousPeriodTooltip": "Previous period",
   "nextPeriodTooltip": "Next period",
-  "piggyBalanceShort": "Piggy bank balance: {amount} · tap for details",
+  "piggyBalanceShort": "Piggy bank balance: {amount} (free + left in the plans)",
   "@piggyBalanceShort": {
     "placeholders": {
       "amount": {
@@ -789,5 +789,224 @@
   "author": "Added by",
   "today": "Today",
   "yesterday": "Yesterday",
-  "signedInLabel": "Signed in"
+  "signedInLabel": "Signed in",
+  "amountInvalid": "This is not an amount. Type e.g. 1300 or 1300.50.",
+  "chooseEnvelope": "Choose an envelope",
+  "enterName": "Enter a name",
+  "back": "Back",
+  "add": "Add",
+  "customEnvelope": "Your own envelope",
+  "customEnvelopeHint": "e.g. Savings",
+  "householdNameTaken": "You already have a household with this name",
+  "firstPeriodEndOn": "The first period ends on {date}",
+  "@firstPeriodEndOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "wizardStopTitle": "Stop here?",
+  "wizardStopBody": "Nothing has been saved yet. The household is created after the last step.",
+  "wizardStop": "Stop",
+  "consentTitle": "Your data in Bida",
+  "consentAccept": "I accept",
+  "codeResent": "A new code is on its way. The old one no longer works.",
+  "tooManyCodes": "Too many codes in one hour. Use the last one or try again later.",
+  "loginLinkUsed": "This link was already used or has expired. Send yourself a new code.",
+  "currentPin": "Current PIN",
+  "forgotPin": "I forgot my PIN",
+  "forgotPinBody": "We will sign you out and remove the PIN from this device. You can sign in again with a code from an e-mail.",
+  "forgotPinAction": "Sign out and remove the PIN",
+  "ruleNext": "next: {day}",
+  "@ruleNext": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "applyEarly": "“{name}” is due on {day}. Add {amount} already today?",
+  "@applyEarly": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "applyEstimateOn": "It is due on {day}. Enter the real amount.",
+  "@applyEstimateOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "appliedCount": "Added: {applied}.",
+  "@appliedCount": {
+    "placeholders": {
+      "applied": {
+        "type": "int"
+      }
+    }
+  },
+  "appliedCountTodo": "Added: {applied}, waiting on the to-do list: {todo}.",
+  "@appliedCountTodo": {
+    "placeholders": {
+      "applied": {
+        "type": "int"
+      },
+      "todo": {
+        "type": "int"
+      }
+    }
+  },
+  "plannedIncome": "planned",
+  "noExpensesYet": "No expenses in this household yet.",
+  "closedOnlyTitle": "This period is closed: you can only change the title.",
+  "shareWarning": "You will spend more than you have in this piggy bank: your share will be {amount}.",
+  "@shareWarning": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "forWhomHint": "Only a note to filter by. It does not split the cost.",
+  "stepPlanPartlyBody": "The plan of the envelope is {short} short and only {free} is free.",
+  "@stepPlanPartlyBody": {
+    "placeholders": {
+      "short": {
+        "type": "String"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "broughtAndRaised": "{transfer} came from the wallet, the plan went up by {raised}.",
+  "@broughtAndRaised": {
+    "placeholders": {
+      "transfer": {
+        "type": "String"
+      },
+      "raised": {
+        "type": "String"
+      }
+    }
+  },
+  "brought": "{amount} came from the wallet.",
+  "@brought": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "remainingPlans": "Left in the plans",
+  "planNoMoney": "There is no money here yet. Transfer some from the wallet to start planning.",
+  "leftoverHint": "What is left after {date} goes on to the next period as everybody's money. It cannot go back to a wallet then.",
+  "@leftoverHint": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawNobodys": "Nobody's money ({amount}) cannot be withdrawn.",
+  "@withdrawNobodys": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteHouseholdLost": "Nobody's money ({amount}) will be lost.",
+  "@deleteHouseholdLost": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "evenOutTitle": "Even out your share first",
+  "evenOutBody": "You spent {amount} more than you put in. Pay it in from the wallet and you can leave.",
+  "@evenOutBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "evenOutAction": "Pay in {amount}",
+  "@evenOutAction": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "freezeConfirm": "Freeze {name}? This person will not be able to add expenses. Once their share is not negative, they leave the household after their next transfer or when the period ends. You can unfreeze them before that.",
+  "@freezeConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errForbidden": "You may not make this change.",
+  "cycleMovesNext": "The next period ({from} – {to}) is already open. Its end will move to fit the new cycle.",
+  "@cycleMovesNext": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "cycleMovedNext": "The next period is now {from} – {to}.",
+  "@cycleMovedNext": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "change": "Change",
+  "deleteEnvelope": "Delete envelope",
+  "deleteEnvelopeConfirm": "Delete the envelope “{name}” and its plan?",
+  "@deleteEnvelopeConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteSent": "The invitation went to {email}.",
+  "@inviteSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "@withdrawHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "closedCarriedAlone": "This money is waiting in the current period and is still yours."
 }

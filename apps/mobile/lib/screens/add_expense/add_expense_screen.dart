@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -5,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
+import '../../state/auth_state.dart';
 import '../../state/budget_state.dart';
 import '../../theme/app_theme.dart';
 import '../../util/amounts.dart';
@@ -38,8 +41,17 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   String? _forWhomUserId;
   bool _saving = false;
   String? _amountError;
+  String? _envelopeError;
 
   bool get _isEdit => widget.existing != null;
+
+  bool _closedIn(BudgetState state) {
+    final e = widget.existing;
+    if (e == null) return false;
+    return state.periods.any(
+      (p) => p.id == e.periodId && p.status == PeriodStatus.closed,
+    );
+  }
 
   @override
   void initState() {
@@ -64,19 +76,17 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     super.dispose();
   }
 
-  int get _amountMinor =>
-      ((parseAmount(_amountController.text) ?? 0) * 100).round();
+  int get _amountMinor => parseMinor(_amountController.text) ?? 0;
 
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final state = context.read<BudgetState>();
     final household = state.household;
-    if (_amountMinor <= 0) {
-      setState(() => _amountError = l10n.enterAmount);
-      return;
-    }
-    if (_envelopeId == null || household == null) {
-      setState(() {}); // surface the "pick an envelope" hint
+    setState(() {
+      _amountError = amountProblem(l10n, _amountController.text);
+      _envelopeError = _envelopeId == null ? l10n.chooseEnvelope : null;
+    });
+    if (_amountError != null || _envelopeError != null || household == null) {
       return;
     }
     setState(() => _saving = true);
@@ -112,7 +122,21 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     await state.refresh();
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    if (outcome.raisedPlanMinor > 0) {
+    if (outcome.transferredMinor > 0) {
+      final transferred = formatMinor(outcome.transferredMinor);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            outcome.raisedPlanMinor > 0
+                ? l10n.broughtAndRaised(
+                    transferred,
+                    formatMinor(outcome.raisedPlanMinor),
+                  )
+                : l10n.brought(transferred),
+          ),
+        ),
+      );
+    } else if (outcome.raisedPlanMinor > 0) {
       messenger.showSnackBar(
         SnackBar(
           content: Text(l10n.planRaised(formatMinor(outcome.raisedPlanMinor))),
@@ -122,6 +146,31 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       messenger.showSnackBar(SnackBar(content: Text(l10n.plansExceedBalance)));
     }
     Navigator.of(context).pop(true);
+  }
+
+  int? _shareAfter(BudgetState state, String? email) {
+    final summary = state.currentSummary;
+    final me = state.memberWith(email);
+    if (summary == null || me == null) return null;
+    final share =
+        summary.shares
+            .where((s) => s.userId == me.userId)
+            .firstOrNull
+            ?.shareMinor ??
+        0;
+    return share - max(0, _amountMinor - summary.nobodyLeftMinor);
+  }
+
+  Future<void> _chooseHousehold(String id) async {
+    setState(() {
+      _envelopeId = null;
+      _forWhom = null;
+      _forWhomUserId = null;
+    });
+    await attemptMoney(
+      context,
+      () => context.read<BudgetState>().selectHousehold(id),
+    );
   }
 
   Future<void> _delete() async {
@@ -182,18 +231,24 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     final state = context.watch<BudgetState>();
     final household = state.household;
     final envelopes = state.activeEnvelopes;
-    final figures = state.summary?.envelopes
-        .where((e) => e.envelopeId == _envelopeId)
-        .firstOrNull;
+    final closed = _closedIn(state);
+    final figures = closed
+        ? null
+        : state.currentSummary?.envelopes
+              .where((e) => e.envelopeId == _envelopeId)
+              .firstOrNull;
     final period = household?.current;
     final others = state.members;
+    final shareAfter = _isEdit || others.length < 2
+        ? null
+        : _shareAfter(state, context.watch<AuthState>().email);
 
     return Scaffold(
       appBar: FormTopBar(
         title: _isEdit ? l10n.editExpense : l10n.newExpense,
         where: household?.name,
         actions: [
-          if (_isEdit)
+          if (_isEdit && !closed)
             IconButton(
               tooltip: l10n.deleteExpense,
               icon: const Icon(Icons.delete_outline),
@@ -221,19 +276,49 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             Text(l10n.errMemberFrozen, style: TextStyle(color: c.danger)),
             const SizedBox(height: 12),
           ],
+          if (closed) ...[
+            Text(l10n.closedOnlyTitle, style: TextStyle(color: c.textMuted)),
+            const SizedBox(height: 12),
+          ],
           BigAmountField(
             label: l10n.amount,
             controller: _amountController,
+            enabled: !closed,
             autofocus: !_isEdit,
             error: _amountError,
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
             ],
-            onChanged: (_) {
-              if (_amountError != null) setState(() => _amountError = null);
-            },
+            onChanged: (_) => setState(() => _amountError = null),
           ),
+          if (shareAfter != null && shareAfter < 0 && _amountMinor > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              l10n.shareWarning(formatMinor(shareAfter)),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.warning, fontSize: 13),
+            ),
+          ],
           const SizedBox(height: 20),
+          if (!_isEdit && state.households.length > 1) ...[
+            FieldLabel(l10n.household),
+            const SizedBox(height: 10),
+            ChipWrap(
+              children: [
+                for (final h in state.households)
+                  PillChip(
+                    label: h.name,
+                    selected: h.id == household?.id,
+                    onTap: () {
+                      if (h.id != household?.id && !_saving) {
+                        _chooseHousehold(h.id);
+                      }
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+          ],
           FieldLabel(l10n.envelope),
           const SizedBox(height: 10),
           if (envelopes.isEmpty)
@@ -248,10 +333,16 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   PillChip(
                     label: e.name,
                     selected: e.id == _envelopeId,
-                    onTap: () => setState(() => _envelopeId = e.id),
+                    onTap: closed
+                        ? null
+                        : () => setState(() {
+                            _envelopeId = e.id;
+                            _envelopeError = null;
+                          }),
                   ),
               ],
             ),
+          if (_envelopeError != null) FieldError(_envelopeError!),
           if (figures != null) ...[
             const SizedBox(height: 12),
             ValueRow(
@@ -267,7 +358,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               label: l10n.dateAndTime,
               value: DateFormat('dd.MM.yyyy, HH:mm').format(_spentAt),
               divided: true,
-              onTap: () => _pickDate(period),
+              onTap: closed ? null : () => _pickDate(period),
             ),
           const SizedBox(height: 20),
           LabeledField(
@@ -279,18 +370,25 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           if (others.length > 1) ...[
             const SizedBox(height: 20),
             FieldLabel(l10n.forWhom),
+            const SizedBox(height: 4),
+            Text(
+              l10n.forWhomHint,
+              style: TextStyle(color: c.textMuted, fontSize: 13),
+            ),
             const SizedBox(height: 10),
             ChipWrap(
               children: [
                 PillChip(
                   label: l10n.forWhomNobody,
                   selected: _forWhom == null,
-                  onTap: () => setState(() => _forWhom = null),
+                  onTap: closed ? null : () => setState(() => _forWhom = null),
                 ),
                 PillChip(
                   label: l10n.forWhomShared,
                   selected: _forWhom == ForWhom.shared,
-                  onTap: () => setState(() => _forWhom = ForWhom.shared),
+                  onTap: closed
+                      ? null
+                      : () => setState(() => _forWhom = ForWhom.shared),
                 ),
                 for (final m in others)
                   PillChip(
@@ -298,10 +396,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     selected:
                         _forWhom == ForWhom.member &&
                         _forWhomUserId == m.userId,
-                    onTap: () => setState(() {
-                      _forWhom = ForWhom.member;
-                      _forWhomUserId = m.userId;
-                    }),
+                    onTap: closed
+                        ? null
+                        : () => setState(() {
+                            _forWhom = ForWhom.member;
+                            _forWhomUserId = m.userId;
+                          }),
                   ),
               ],
             ),

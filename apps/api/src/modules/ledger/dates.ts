@@ -68,5 +68,8 @@ export const isTimeZone = (timeZone: string) => {
   }
 };
 
+/** Wallet incomes have no household; their days are counted in Warsaw. */
+export const walletToday = () => localDay(new Date(), DEFAULT_TIME_ZONE);
+
 export const minDay = (a: Day, b: Day) => (a < b ? a : b);
 export const maxDay = (a: Day, b: Day) => (a > b ? a : b);

@@ -149,6 +149,19 @@ void main() {
     });
   });
 
+  test('a browser cannot sign out while the server is gone', () async {
+    backend.on('POST /auth/logout', (_) => const Reply.unreachable());
+
+    await expectLater(
+      AuthRepository(
+        backend.dio(),
+        SessionStore(web: true),
+        transport: api.Transport.cookie,
+      ).signOut(),
+      throwsA(isA<ApiException>()),
+    );
+  });
+
   test('signing out forgets the token even if the server is gone', () async {
     await session.save('secret');
     backend.on('POST /auth/logout', (_) => const Reply.unreachable());

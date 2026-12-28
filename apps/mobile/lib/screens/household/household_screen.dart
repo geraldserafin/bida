@@ -1,9 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
+import '../../state/auth_state.dart';
 import '../../state/budget_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/envelope_visuals.dart';
@@ -89,7 +92,7 @@ class HouseholdScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   PiggyBankCard(summary: summary),
                   const SizedBox(height: 12),
-                  _MoneyButtons(period: summary.period),
+                  _MoneyButtons(summary: summary),
                   const SizedBox(height: 20),
                   _Plans(summary: summary),
                   const SizedBox(height: 20),
@@ -299,7 +302,7 @@ class _PiggyBankCardState extends State<PiggyBankCard> {
                 s.freeMinor,
                 color: s.freeMinor < 0 ? c.warning : c.accent,
               ),
-              figure(l10n.plansTotal, s.plansTotalMinor),
+              figure(l10n.remainingPlans, s.remainingPlansMinor),
               Icon(_expanded ? Icons.expand_less : Icons.expand_more),
             ],
           ),
@@ -317,6 +320,11 @@ class _PiggyBankCardState extends State<PiggyBankCard> {
               label: l10n.piggyBalance,
               value: formatMinor(s.balanceMinor),
               strong: true,
+            ),
+            ValueRow(
+              small: true,
+              label: l10n.plansTotal,
+              value: formatMinor(s.plansTotalMinor),
             ),
             ValueRow(
               small: true,
@@ -368,8 +376,30 @@ class _PiggyBankCardState extends State<PiggyBankCard> {
 
 /// "Przelej" is the everyday button; "Wycofaj" is rare, so it stays small.
 class _MoneyButtons extends StatelessWidget {
-  const _MoneyButtons({required this.period});
-  final Period period;
+  const _MoneyButtons({required this.summary});
+  final PeriodSummary summary;
+
+  Period get period => summary.period;
+
+  String _withdrawHint(
+    AppLocalizations l10n,
+    BudgetState state,
+    String? email,
+  ) {
+    final me = state.memberWith(email);
+    final share =
+        summary.shares
+            .where((s) => s.userId == me?.userId)
+            .firstOrNull
+            ?.shareMinor ??
+        0;
+    final most = max(0, min(share, summary.balanceMinor));
+    return [
+      l10n.withdrawHint(formatMinor(most)),
+      if (summary.nobodyLeftMinor > 0)
+        l10n.withdrawNobodys(formatMinor(summary.nobodyLeftMinor)),
+    ].join(' ');
+  }
 
   Future<void> _move(BuildContext context, {required bool withdraw}) async {
     final l10n = AppLocalizations.of(context);
@@ -378,7 +408,7 @@ class _MoneyButtons extends StatelessWidget {
       context,
       title: withdraw ? l10n.withdraw : l10n.transferFromWallet,
       message: withdraw
-          ? l10n.withdrawHint
+          ? _withdrawHint(l10n, state, context.read<AuthState>().email)
           : l10n.transferHint(formatMinor(state.wallet.balanceMinor)),
       action: withdraw ? l10n.withdraw : l10n.transfer,
     );
@@ -483,7 +513,7 @@ class _Plans extends StatelessWidget {
               ),
             ),
         ],
-        for (final e in summary.envelopes)
+        for (final e in context.watch<BudgetState>().inOrder(summary))
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: SurfaceCard(
@@ -553,7 +583,9 @@ class _PlanCard extends StatelessWidget {
           Text(l10n.periodPlan, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 2),
           Text(
-            free > 0
+            free == 0 && summary.balanceMinor == 0 && summary.spentMinor == 0
+                ? l10n.planNoMoney
+                : free > 0
                 ? l10n.freeToPlan(formatMinor(free))
                 : free < 0
                 ? l10n.plansExceedBalance
@@ -596,6 +628,14 @@ class SharesCard extends StatelessWidget {
             ),
           if (summary.shares.any((s) => s.shareMinor < 0))
             Text(l10n.negativeShareHint, style: TextStyle(color: c.danger)),
+          if (summary.period.isOpen &&
+              summary.shares.where((s) => s.member).length > 1) ...[
+            const SizedBox(height: 8),
+            Text(
+              l10n.leftoverHint(_day.format(summary.period.endsOn)),
+              style: TextStyle(color: c.textMuted, fontSize: 13),
+            ),
+          ],
         ],
       ),
     );
