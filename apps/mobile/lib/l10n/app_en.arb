@@ -103,7 +103,7 @@
   "recurringTab": "Recurring",
   "addExpenseShort": "+ Expense",
   "wizardStartTitle": "Let's set up your budget",
-  "wizardStartBody": "A few short steps: a household, its envelopes, your first income and a transfer.",
+  "wizardStartBody": "A few short steps: a household, its envelopes, the money you have and a deposit.",
   "wizardStart": "Let's start",
   "descriptionOptional": "Description (optional)",
   "descriptionHint": "e.g. groceries",
@@ -636,19 +636,11 @@
     }
   },
   "wizardTitle": "Getting started",
-  "wizardTransferBody": "How much of the wallet ({amount}) goes into the current period?",
-  "@wizardTransferBody": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "wizardTransferTitle": "Transfer to the household",
+  "wizardTransferTitle": "Deposit to the household:",
   "wizardEnvelopesTitle": "Envelopes",
   "wizardEnvelopesBody": "Envelopes are spending categories (e.g. food, bills). Each has a plan for the period to help you track how much you can spend.",
-  "wizardIncomeTitle": "The first income",
-  "wizardIncomeBody": "How much do you have to hand out? It goes into your private wallet.",
+  "wizardIncomeTitle": "How much money do you have?",
+  "wizardIncomeBody": "Enter what you can hand out now. It goes into your private wallet.",
   "yourName": "Your name",
   "yourNameHint": "Other members of your households see it.",
   "addEnvelope": "Add envelope",
@@ -798,14 +790,6 @@
   "customEnvelope": "Your own envelope",
   "customEnvelopeHint": "e.g. Savings",
   "householdNameTaken": "You already have a household with this name",
-  "firstPeriodEndOn": "The first period ends on {date}",
-  "@firstPeriodEndOn": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "wizardStopTitle": "Stop here?",
   "wizardStopBody": "Nothing has been saved yet. The household is created after the last step.",
   "wizardStop": "Stop",
@@ -1008,5 +992,29 @@
       }
     }
   },
-  "closedCarriedAlone": "This money is waiting in the current period and is still yours."
+  "closedCarriedAlone": "This money is waiting in the current period and is still yours.",
+  "cycleStart": "Start of a period",
+  "wizardTransferHowMuch": "How much?",
+  "topUpTitle": "Add the missing {amount} to the wallet?",
+  "@topUpTitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "topUpBody": "The wallet does not have enough for this deposit. Add the missing money and the whole deposit goes to the household right away.",
+  "topUpDeposit": "Deposit to the household",
+  "topUpAction": "Add {amount} and deposit",
+  "@topUpAction": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recurringEmptyIntro": "Set up what repeats once, and the app adds it on its day. Choose where to start.",
+  "rulesIncomesHint": "E.g. a salary on the 10th. It lands in the wallet on its own.",
+  "rulesTransfersHint": "E.g. a fixed amount every month from the wallet for shared spending.",
+  "rulesExpensesHint": "E.g. rent or a subscription. It is taken from its envelope on its own."
 }

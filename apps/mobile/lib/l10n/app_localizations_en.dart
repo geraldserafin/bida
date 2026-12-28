@@ -274,7 +274,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wizardStartBody =>
-      'A few short steps: a household, its envelopes, your first income and a transfer.';
+      'A few short steps: a household, its envelopes, the money you have and a deposit.';
 
   @override
   String get wizardStart => 'Let\'s start';
@@ -983,12 +983,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wizardTitle => 'Getting started';
 
   @override
-  String wizardTransferBody(String amount) {
-    return 'How much of the wallet ($amount) goes into the current period?';
-  }
-
-  @override
-  String get wizardTransferTitle => 'Transfer to the household';
+  String get wizardTransferTitle => 'Deposit to the household:';
 
   @override
   String get wizardEnvelopesTitle => 'Envelopes';
@@ -998,11 +993,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Envelopes are spending categories (e.g. food, bills). Each has a plan for the period to help you track how much you can spend.';
 
   @override
-  String get wizardIncomeTitle => 'The first income';
+  String get wizardIncomeTitle => 'How much money do you have?';
 
   @override
   String get wizardIncomeBody =>
-      'How much do you have to hand out? It goes into your private wallet.';
+      'Enter what you can hand out now. It goes into your private wallet.';
 
   @override
   String get yourName => 'Your name';
@@ -1236,11 +1231,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'You already have a household with this name';
 
   @override
-  String firstPeriodEndOn(String date) {
-    return 'The first period ends on $date';
-  }
-
-  @override
   String get wizardStopTitle => 'Stop here?';
 
   @override
@@ -1412,4 +1402,43 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get closedCarriedAlone =>
       'This money is waiting in the current period and is still yours.';
+
+  @override
+  String get cycleStart => 'Start of a period';
+
+  @override
+  String get wizardTransferHowMuch => 'How much?';
+
+  @override
+  String topUpTitle(String amount) {
+    return 'Add the missing $amount to the wallet?';
+  }
+
+  @override
+  String get topUpBody =>
+      'The wallet does not have enough for this deposit. Add the missing money and the whole deposit goes to the household right away.';
+
+  @override
+  String get topUpDeposit => 'Deposit to the household';
+
+  @override
+  String topUpAction(String amount) {
+    return 'Add $amount and deposit';
+  }
+
+  @override
+  String get recurringEmptyIntro =>
+      'Set up what repeats once, and the app adds it on its day. Choose where to start.';
+
+  @override
+  String get rulesIncomesHint =>
+      'E.g. a salary on the 10th. It lands in the wallet on its own.';
+
+  @override
+  String get rulesTransfersHint =>
+      'E.g. a fixed amount every month from the wallet for shared spending.';
+
+  @override
+  String get rulesExpensesHint =>
+      'E.g. rent or a subscription. It is taken from its envelope on its own.';
 }

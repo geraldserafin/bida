@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 import '../data/api_exception.dart';
 import '../l10n/app_localizations.dart';
 import '../models/models.dart';
+import '../state/budget_state.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_button.dart';
+import '../widgets/labeled_field.dart';
+import '../widgets/surface_card.dart';
 import 'api_errors.dart';
 import 'amounts.dart';
 import 'money_format.dart';
@@ -124,6 +129,126 @@ Future<bool> sendWithCorrection(
     );
   }
 }
+
+Future<MoveOutcome?> transferWithTopUp(
+  BuildContext context,
+  BudgetState state,
+  String periodId,
+  int amountMinor,
+) async {
+  final l10n = AppLocalizations.of(context);
+  final report = _reporter(context);
+  final int walletMinor;
+  try {
+    return await state.change((repo) => repo.transfer(periodId, amountMinor));
+  } on ApiException catch (error) {
+    final balance = switch (error.tag) {
+      'NotEnoughMoney' => error.availableMinor,
+      'WalletNegative' => error.walletMinor,
+      _ => null,
+    };
+    if (balance == null) {
+      report(moneyErrorMessage(l10n, error));
+      return null;
+    }
+    walletMinor = balance;
+  }
+  if (!context.mounted) return null;
+  final topUp = await confirmTopUp(
+    context,
+    amountMinor: amountMinor,
+    walletMinor: walletMinor,
+  );
+  if (!topUp || !context.mounted) return null;
+  MoveOutcome? outcome;
+  await attemptMoney(context, () async {
+    await state.change(
+      (repo) => repo.addIncome(
+        amountMinor: amountMinor - walletMinor,
+        onDate: DateTime.now(),
+      ),
+    );
+    outcome = await state.change(
+      (repo) => repo.transfer(periodId, amountMinor),
+    );
+  });
+  return outcome;
+}
+
+Future<bool> confirmTopUp(
+  BuildContext context, {
+  required int amountMinor,
+  required int walletMinor,
+}) async =>
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        final l10n = AppLocalizations.of(ctx);
+        final c = AppColors.of(ctx);
+        final missing = formatMinor(amountMinor - walletMinor);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CircleAvatar(
+                  radius: 32,
+                  backgroundColor: c.surface2,
+                  child: Icon(
+                    Icons.account_balance_wallet_outlined,
+                    size: 30,
+                    color: c.warning,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.topUpTitle(missing),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(ctx).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.topUpBody,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: c.textMuted),
+                ),
+                const SizedBox(height: 16),
+                SurfaceCard(
+                  child: Column(
+                    children: [
+                      ValueRow(
+                        label: l10n.topUpDeposit,
+                        value: formatMinor(amountMinor),
+                      ),
+                      const SizedBox(height: 8),
+                      ValueRow(
+                        label: l10n.walletBalance,
+                        value: formatMinor(walletMinor),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                AppButton(
+                  label: l10n.topUpAction(missing),
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                ),
+                const SizedBox(height: 8),
+                AppButton(
+                  label: l10n.cancel,
+                  kind: ButtonKind.secondary,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ) ==
+    true;
 
 /// Like `attempt`, with the messages of the money rules.
 Future<bool> attemptMoney(
@@ -321,6 +446,5 @@ Future<int?> askAmount(
       ),
     ),
   );
-  controller.dispose();
   return result;
 }

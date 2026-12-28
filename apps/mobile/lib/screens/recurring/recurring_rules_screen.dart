@@ -40,7 +40,7 @@ class RecurringRulesScreen extends StatelessWidget {
               TabTitle(l10n.recurringTab),
               const SizedBox(height: 8),
               Text(
-                l10n.recurringIntro,
+                rules.isEmpty ? l10n.recurringEmptyIntro : l10n.recurringIntro,
                 style: TextStyle(color: AppColors.of(context).textMuted),
               ),
               for (final kind in RuleKind.values) ...[
@@ -55,8 +55,13 @@ class RecurringRulesScreen extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: _RuleRow(rule: r, rules: rules),
                   ),
+                if (!rules.any((r) => r.kind == kind)) _KindHint(kind: kind),
               ],
-              if (state.household != null) ...[
+              if (rules.any(
+                (r) =>
+                    r.kind == RuleKind.expense &&
+                    r.householdId == state.household?.id,
+              )) ...[
                 const SizedBox(height: 12),
                 AppButton(
                   label: l10n.applyAllExpenses(state.household!.name),
@@ -124,6 +129,39 @@ String scheduleLabel(AppLocalizations l10n, RecurringRule r) =>
         r.everyWeeks ?? 1,
         DateFormat('d.MM').format(r.anchorOn ?? r.startsOn ?? DateTime.now()),
       );
+
+class _KindHint extends StatelessWidget {
+  const _KindHint({required this.kind});
+  final RuleKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = AppColors.of(context);
+    final (icon, hint) = switch (kind) {
+      RuleKind.income => (
+        Icons.account_balance_wallet_outlined,
+        l10n.rulesIncomesHint,
+      ),
+      RuleKind.transfer => (Icons.home_outlined, l10n.rulesTransfersHint),
+      RuleKind.expense => (Icons.receipt_long_outlined, l10n.rulesExpensesHint),
+    };
+    return SurfaceCard(
+      onTap: () => showRuleSheet(context, kind: kind),
+      child: Row(
+        children: [
+          Icon(icon, color: c.accent),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(hint, style: TextStyle(color: c.textSoft)),
+          ),
+          const SizedBox(width: 12),
+          Icon(Icons.add, color: c.text),
+        ],
+      ),
+    );
+  }
+}
 
 class _RuleRow extends StatelessWidget {
   const _RuleRow({required this.rule, required this.rules});
@@ -254,23 +292,27 @@ Future<void> applyRuleNow(BuildContext context, RecurringRule rule) async {
   messenger.showSnackBar(SnackBar(content: Text(message)));
 }
 
-Future<void> showRuleSheet(BuildContext context, {RecurringRule? existing}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _RuleSheet(existing: existing),
-    );
+Future<void> showRuleSheet(
+  BuildContext context, {
+  RecurringRule? existing,
+  RuleKind kind = RuleKind.expense,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => _RuleSheet(existing: existing, kind: kind),
+);
 
 class _RuleSheet extends StatefulWidget {
-  const _RuleSheet({this.existing});
+  const _RuleSheet({this.existing, required this.kind});
   final RecurringRule? existing;
+  final RuleKind kind;
 
   @override
   State<_RuleSheet> createState() => _RuleSheetState();
 }
 
 class _RuleSheetState extends State<_RuleSheet> {
-  late RuleKind _kind = widget.existing?.kind ?? RuleKind.expense;
+  late RuleKind _kind = widget.existing?.kind ?? widget.kind;
   late final _name = TextEditingController(text: widget.existing?.name ?? '');
   late final _amount = TextEditingController(
     text: widget.existing == null

@@ -1,5 +1,6 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -10,9 +11,11 @@ import '../../util/amounts.dart';
 import '../../util/money_format.dart';
 import '../../util/money_steps.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/date_field.dart';
 import '../../widgets/labeled_field.dart';
 import '../../widgets/pill_chip.dart';
 import '../../widgets/screen_header.dart';
+import '../../widgets/surface_card.dart';
 import 'cycle_picker.dart';
 
 /// The default envelopes (F11), offered in the wizard.
@@ -55,11 +58,11 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
 
   Cycle _cycle = const Cycle.monthly();
   DateTime? _manualEnd;
-  final Set<String> _envelopes = {...defaultEnvelopes};
+  final Set<String> _envelopes = {'Mieszkanie i rachunki'};
   bool _busy = false;
   String? _error;
   Household? _household;
-  bool _incomeAdded = false;
+  int? _walletAfterIncome;
 
   _Step get _step => _steps[_index];
 
@@ -85,7 +88,12 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
   int get _incomeMinor => _first ? (parseMinor(_income.text) ?? 0) : 0;
 
   int _availableIn(BudgetState state) =>
-      state.wallet.balanceMinor + (_incomeAdded ? 0 : _incomeMinor);
+      _walletAfterIncome ?? state.wallet.balanceMinor + _incomeMinor;
+
+  List<String> get _offeredEnvelopes => [
+    ...defaultEnvelopes,
+    ..._envelopes.where((e) => !defaultEnvelopes.contains(e)),
+  ];
 
   String? _problem(AppLocalizations l10n) {
     switch (_step) {
@@ -99,12 +107,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
       case _Step.income:
         return amountProblem(l10n, _income.text);
       case _Step.transfer:
-        final problem = amountProblem(l10n, _transfer.text);
-        if (problem != null) return problem;
-        final available = _availableIn(context.read<BudgetState>());
-        return parseMinor(_transfer.text)! > available
-            ? l10n.errNotEnoughMoney(formatMinor(available))
-            : null;
+        return amountProblem(l10n, _transfer.text);
       case _Step.envelopes:
       case _Step.done:
         return null;
@@ -137,10 +140,23 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
     if (_step == _Step.envelopes) _addCustomEnvelope();
     if (_step == _Step.income) _transfer.text = _income.text;
     if (_step == _Step.transfer) {
-      await _finish(parseMinor(_transfer.text)!);
+      await _deposit(parseMinor(_transfer.text)!);
       return;
     }
     setState(() => _index++);
+  }
+
+  Future<void> _deposit(int amountMinor) async {
+    final available = _availableIn(context.read<BudgetState>());
+    if (amountMinor > available) {
+      final topUp = await confirmTopUp(
+        context,
+        amountMinor: amountMinor,
+        walletMinor: available,
+      );
+      if (!topUp || !mounted) return;
+    }
+    await _finish(amountMinor, topUpMinor: max(0, amountMinor - available));
   }
 
   Future<void> _later() async {
@@ -151,7 +167,7 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
     }
   }
 
-  Future<void> _finish(int transferMinor) async {
+  Future<void> _finish(int transferMinor, {int topUpMinor = 0}) async {
     final state = context.read<BudgetState>();
     setState(() => _busy = true);
     final ok = await attemptMoney(context, () async {
@@ -159,14 +175,17 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
         name: _name.text.trim(),
         cycle: _cycle,
         firstEndsOn: _cycle.kind == CycleKind.manual ? _firstEnd : null,
-        envelopes: _envelopes.toList(),
+        envelopes: _offeredEnvelopes.where(_envelopes.contains).toList(),
       );
-      if (_incomeMinor > 0 && !_incomeAdded) {
+      final incomeMinor =
+          (_walletAfterIncome == null ? _incomeMinor : 0) + topUpMinor;
+      if (incomeMinor > 0) {
+        final walletMinor = _availableIn(state) + topUpMinor;
         await state.repository.addIncome(
-          amountMinor: _incomeMinor,
+          amountMinor: incomeMinor,
           onDate: DateTime.now(),
         );
-        _incomeAdded = true;
+        _walletAfterIncome = walletMinor;
       }
       if (transferMinor > 0) {
         await state.repository.transfer(household.current.id, transferMinor);
@@ -286,24 +305,16 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
                 cycle: _cycle,
                 onChanged: (c) => setState(() => _cycle = c),
               ),
-              if (_cycle.kind == CycleKind.manual)
-                TextButton(
-                  onPressed: () async {
-                    final now = DateTime.now();
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: _firstEnd,
-                      firstDate: now,
-                      lastDate: DateTime(now.year + 2),
-                    );
-                    if (picked != null) setState(() => _manualEnd = picked);
-                  },
-                  child: Text(
-                    l10n.firstPeriodEndOn(
-                      DateFormat('d.MM.yyyy').format(_firstEnd),
-                    ),
-                  ),
+              if (_cycle.kind == CycleKind.manual) ...[
+                const SizedBox(height: 16),
+                DateField(
+                  label: l10n.firstPeriodEnd,
+                  value: _firstEnd,
+                  firstDate: DateTime.now(),
+                  lastDate: DateTime(DateTime.now().year + 2),
+                  onChanged: (day) => setState(() => _manualEnd = day),
                 ),
+              ],
             ],
             _Step.envelopes => [
               Text(
@@ -323,27 +334,19 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
               const SizedBox(height: 12),
               ChipWrap(
                 children: [
-                  for (final e in _envelopes)
+                  for (final e in _offeredEnvelopes)
                     PillChip(
                       label: e,
                       check: true,
-                      selected: true,
+                      selected: _envelopes.contains(e),
                       onTap: () => setState(() {
-                        if (_envelopes.length > 1) {
+                        if (!_envelopes.contains(e)) {
+                          _envelopes.add(e);
+                        } else if (_envelopes.length > 1) {
                           _envelopes.remove(e);
                         }
                       }),
                     ),
-                  for (final e in defaultEnvelopes)
-                    if (!_envelopes.contains(e))
-                      PillChip(
-                        label: e,
-                        check: false,
-                        selected: false,
-                        onTap: () => setState(() {
-                          _envelopes.add(e);
-                        }),
-                      ),
                 ],
               ),
               const SizedBox(height: 16),
@@ -387,19 +390,39 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
                 l10n.wizardTransferTitle,
                 style: theme.textTheme.headlineSmall,
               ),
+              const SizedBox(height: 12),
+              SurfaceCard(
+                child: Row(
+                  children: [
+                    Icon(Icons.home_outlined, color: c.accent),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _name.text.trim(),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              LabeledField(
+                label: l10n.wizardTransferHowMuch,
+                controller: _transfer,
+                autofocus: true,
+                hint: '0,00',
+                suffixText: 'zł',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                errorText: _error,
+              ),
               const SizedBox(height: 8),
               Text(
-                l10n.wizardTransferBody(
+                l10n.transferHint(
                   formatMinor(_availableIn(context.watch<BudgetState>())),
                 ),
                 style: TextStyle(color: c.textMuted),
-              ),
-              const SizedBox(height: 20),
-              BigAmountField(
-                label: l10n.amount,
-                controller: _transfer,
-                autofocus: true,
-                error: _error,
               ),
             ],
             _Step.done => [

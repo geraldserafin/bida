@@ -593,7 +593,7 @@ abstract class AppLocalizations {
   /// No description provided for @wizardStartBody.
   ///
   /// In en, this message translates to:
-  /// **'A few short steps: a household, its envelopes, your first income and a transfer.'**
+  /// **'A few short steps: a household, its envelopes, the money you have and a deposit.'**
   String get wizardStartBody;
 
   /// No description provided for @wizardStart.
@@ -1754,16 +1754,10 @@ abstract class AppLocalizations {
   /// **'Getting started'**
   String get wizardTitle;
 
-  /// No description provided for @wizardTransferBody.
-  ///
-  /// In en, this message translates to:
-  /// **'How much of the wallet ({amount}) goes into the current period?'**
-  String wizardTransferBody(String amount);
-
   /// No description provided for @wizardTransferTitle.
   ///
   /// In en, this message translates to:
-  /// **'Transfer to the household'**
+  /// **'Deposit to the household:'**
   String get wizardTransferTitle;
 
   /// No description provided for @wizardEnvelopesTitle.
@@ -1781,13 +1775,13 @@ abstract class AppLocalizations {
   /// No description provided for @wizardIncomeTitle.
   ///
   /// In en, this message translates to:
-  /// **'The first income'**
+  /// **'How much money do you have?'**
   String get wizardIncomeTitle;
 
   /// No description provided for @wizardIncomeBody.
   ///
   /// In en, this message translates to:
-  /// **'How much do you have to hand out? It goes into your private wallet.'**
+  /// **'Enter what you can hand out now. It goes into your private wallet.'**
   String get wizardIncomeBody;
 
   /// No description provided for @yourName.
@@ -2180,12 +2174,6 @@ abstract class AppLocalizations {
   /// **'You already have a household with this name'**
   String get householdNameTaken;
 
-  /// No description provided for @firstPeriodEndOn.
-  ///
-  /// In en, this message translates to:
-  /// **'The first period ends on {date}'**
-  String firstPeriodEndOn(String date);
-
   /// No description provided for @wizardStopTitle.
   ///
   /// In en, this message translates to:
@@ -2437,6 +2425,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This money is waiting in the current period and is still yours.'**
   String get closedCarriedAlone;
+
+  /// No description provided for @cycleStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start of a period'**
+  String get cycleStart;
+
+  /// No description provided for @wizardTransferHowMuch.
+  ///
+  /// In en, this message translates to:
+  /// **'How much?'**
+  String get wizardTransferHowMuch;
+
+  /// No description provided for @topUpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the missing {amount} to the wallet?'**
+  String topUpTitle(String amount);
+
+  /// No description provided for @topUpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet does not have enough for this deposit. Add the missing money and the whole deposit goes to the household right away.'**
+  String get topUpBody;
+
+  /// No description provided for @topUpDeposit.
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit to the household'**
+  String get topUpDeposit;
+
+  /// No description provided for @topUpAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {amount} and deposit'**
+  String topUpAction(String amount);
+
+  /// No description provided for @recurringEmptyIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up what repeats once, and the app adds it on its day. Choose where to start.'**
+  String get recurringEmptyIntro;
+
+  /// No description provided for @rulesIncomesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'E.g. a salary on the 10th. It lands in the wallet on its own.'**
+  String get rulesIncomesHint;
+
+  /// No description provided for @rulesTransfersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'E.g. a fixed amount every month from the wallet for shared spending.'**
+  String get rulesTransfersHint;
+
+  /// No description provided for @rulesExpensesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'E.g. rent or a subscription. It is taken from its envelope on its own.'**
+  String get rulesExpensesHint;
 }
 
 class _AppLocalizationsDelegate

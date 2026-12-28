@@ -44,7 +44,7 @@ BudgetState stateFor(FakeBackend backend) =>
 Future<void> settle(WidgetTester tester, Future<void> Function() act) async {
   await tester.runAsync(() async {
     await act();
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
   });
   await tester.pumpAndSettle();
 }
@@ -335,20 +335,152 @@ void main() {
     await next();
     await type('6000');
     await next();
-    expect(find.textContaining('Za mało pieniędzy'), findsOneWidget);
+    expect(find.textContaining('Dodać brakujące'), findsOneWidget);
+    await settle(tester, () => tester.tap(find.text('Anuluj')));
     expect(backend.sent('POST /households'), isEmpty);
     await type('4000');
     await next();
 
     expect(find.text('Gotowe'), findsOneWidget);
     final household = backend.sent('POST /households').single.body! as Map;
-    expect(household['envelopes'], contains('Oszczędności'));
+    expect(household['envelopes'], ['Mieszkanie i rachunki', 'Oszczędności']);
     final income = backend.sent('POST /wallet/incomes').single.body! as Map;
     expect(income['amountMinor'], 500000);
     final transfer =
         backend.sent('POST /periods/p1/transfers').single.body! as Map;
     expect(transfer['amountMinor'], 400000);
   });
+
+  testWidgets('the wizard adds the missing money once, also after a retry', (
+    tester,
+  ) async {
+    var made = false;
+    var refuse = true;
+    final backend = FakeBackend()..household();
+    backend
+      ..on('GET /households', (_) => Reply([if (made) householdJson()]))
+      ..on('GET /overview', (_) => Reply(overviewJson(households: made)))
+      ..on('POST /households', (_) {
+        made = true;
+        return Reply(householdJson());
+      })
+      ..on('POST /wallet/incomes', (_) => Reply(incomeJson(15000)))
+      ..on(
+        'POST /periods/p1/transfers',
+        (_) => refuse ? const Reply.unreachable() : Reply(moveJson(15000)),
+      );
+    final state = stateFor(backend);
+    await tester.runAsync(state.load);
+    await tester.pumpWidget(
+      app(state, backend, home: const SetupWizardScreen()),
+    );
+    Future<void> next() => settle(tester, () => tester.tap(find.text('Dalej')));
+
+    await next();
+    await next();
+    await tester.enterText(find.byType(TextField), '100');
+    await tester.pump();
+    await next();
+    await tester.enterText(find.byType(TextField), '150');
+    await tester.pump();
+    await next();
+    await settle(tester, () => tester.tap(find.textContaining('i wpłać')));
+    expect(find.text('Gotowe'), findsNothing);
+
+    refuse = false;
+    await next();
+    expect(find.textContaining('Dodać brakujące'), findsNothing);
+    expect(find.text('Gotowe'), findsOneWidget);
+    final income = backend.sent('POST /wallet/incomes').single.body! as Map;
+    expect(income['amountMinor'], 15000);
+  });
+
+  testWidgets('the first period end and the start of the weeks are fields', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..household();
+    final state = stateFor(backend);
+    await tester.runAsync(state.load);
+    await tester.pumpWidget(
+      app(state, backend, home: const SetupWizardScreen()),
+    );
+    await tester.tap(find.text('Co N tygodni'));
+    await tester.pumpAndSettle();
+    expect(find.text('Początek okresu'), findsOneWidget);
+    await tester.tap(find.text('Ręcznie'));
+    await tester.pumpAndSettle();
+    expect(find.text('Koniec pierwszego okresu'), findsOneWidget);
+    await tester.ensureVisible(find.byIcon(Icons.calendar_today_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.calendar_today_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+  });
+
+  testWidgets('a transfer above the wallet offers to add the missing money', (
+    tester,
+  ) async {
+    var walletMinor = 10000;
+    final backend = FakeBackend()..household();
+    backend
+      ..on(
+        'GET /overview',
+        (_) => Reply(overviewJson(walletMinor: walletMinor)),
+      )
+      ..on('POST /wallet/incomes', (r) {
+        walletMinor += (r.body! as Map)['amountMinor'] as int;
+        return Reply(incomeJson(5000));
+      })
+      ..on(
+        'POST /periods/p1/transfers',
+        (r) => (r.body! as Map)['amountMinor'] as int > walletMinor
+            ? Reply.error(409, 'NotEnoughMoney', {
+                'availableMinor': walletMinor,
+              })
+            : Reply(moveJson(15000)),
+      );
+    final state = stateFor(backend);
+    await tester.runAsync(state.load);
+    await settle(
+      tester,
+      () =>
+          tester.pumpWidget(app(state, backend, home: const HouseholdScreen())),
+    );
+    await settle(tester, () => tester.tap(find.text('Przelew z portfela')));
+    await tester.enterText(find.byType(TextField), '150');
+    await settle(tester, () => tester.tap(find.text('Przelej')));
+    expect(find.textContaining('Dodać brakujące'), findsOneWidget);
+    expect(backend.sent('POST /wallet/incomes'), isEmpty);
+
+    await settle(tester, () => tester.tap(find.textContaining('i wpłać')));
+    final income = backend.sent('POST /wallet/incomes').single.body! as Map;
+    expect(income['amountMinor'], 5000);
+    expect(backend.sent('POST /periods/p1/transfers').length, 2);
+    expect(find.textContaining('Dodać brakujące'), findsNothing);
+  });
+
+  testWidgets(
+    'with no rules yet each kind explains itself and opens its form',
+    (tester) async {
+      final backend = FakeBackend()
+        ..household()
+        ..on('GET /recurring-rules', (_) => const Reply([]));
+      final state = stateFor(backend);
+      await tester.runAsync(state.load);
+      await settle(
+        tester,
+        () => tester.pumpWidget(
+          app(state, backend, home: const RecurringRulesScreen()),
+        ),
+      );
+      expect(find.textContaining('Zastosuj wszystkie'), findsNothing);
+      await settle(
+        tester,
+        () => tester.tap(find.textContaining('Np. wypłata')),
+      );
+      expect(find.textContaining('Szacowany: wejdzie'), findsOneWidget);
+    },
+  );
 
   testWidgets('the history is of the current period, whatever is planned', (
     tester,

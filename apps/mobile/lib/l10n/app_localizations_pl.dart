@@ -274,7 +274,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get wizardStartBody =>
-      'Kilka krótkich kroków: gospodarstwo, koperty, pierwszy wpływ i przelew.';
+      'Kilka krótkich kroków: gospodarstwo, koperty, ile masz kasy i wpłata.';
 
   @override
   String get wizardStart => 'Zaczynamy';
@@ -986,12 +986,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get wizardTitle => 'Na start';
 
   @override
-  String wizardTransferBody(String amount) {
-    return 'Ile z portfela ($amount) przelać do bieżącego okresu?';
-  }
-
-  @override
-  String get wizardTransferTitle => 'Przelew do gospodarstwa';
+  String get wizardTransferTitle => 'Wpłać na gospodarstwo:';
 
   @override
   String get wizardEnvelopesTitle => 'Koperty';
@@ -1001,11 +996,11 @@ class AppLocalizationsPl extends AppLocalizations {
       'Koperty to kategorie wydatków (np. jedzenie, rachunki). Każda ma swój plan na dany okres, pomagający kontrolować, ile pieniędzy możesz na nią przeznaczyć.';
 
   @override
-  String get wizardIncomeTitle => 'Pierwszy wpływ';
+  String get wizardIncomeTitle => 'Ile masz kasy?';
 
   @override
   String get wizardIncomeBody =>
-      'Ile pieniędzy masz do rozdania? Trafią do Twojego prywatnego portfela.';
+      'Wpisz, ile pieniędzy masz teraz do rozdania. Trafią do Twojego prywatnego portfela.';
 
   @override
   String get yourName => 'Twoje imię';
@@ -1239,11 +1234,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get householdNameTaken => 'Masz już gospodarstwo o tej nazwie';
 
   @override
-  String firstPeriodEndOn(String date) {
-    return 'Koniec pierwszego okresu: $date';
-  }
-
-  @override
   String get wizardStopTitle => 'Przerwać?';
 
   @override
@@ -1414,4 +1404,43 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get closedCarriedAlone =>
       'Te pieniądze czekają w bieżącym okresie i nadal są Twoje.';
+
+  @override
+  String get cycleStart => 'Początek okresu';
+
+  @override
+  String get wizardTransferHowMuch => 'Ile?';
+
+  @override
+  String topUpTitle(String amount) {
+    return 'Dodać brakujące $amount do portfela?';
+  }
+
+  @override
+  String get topUpBody =>
+      'W portfelu jest za mało na tę wpłatę. Dodaj brakującą kwotę, a cała wpłata od razu trafi na gospodarstwo.';
+
+  @override
+  String get topUpDeposit => 'Wpłata na gospodarstwo';
+
+  @override
+  String topUpAction(String amount) {
+    return 'Dodaj $amount i wpłać';
+  }
+
+  @override
+  String get recurringEmptyIntro =>
+      'Ustaw raz to, co się powtarza, a aplikacja sama doda to w swoim dniu. Wybierz, od czego zacząć.';
+
+  @override
+  String get rulesIncomesHint =>
+      'Np. wypłata 10. dnia miesiąca. Sama wpadnie do portfela.';
+
+  @override
+  String get rulesTransfersHint =>
+      'Np. co miesiąc stała kwota z portfela na wspólne wydatki.';
+
+  @override
+  String get rulesExpensesHint =>
+      'Np. czynsz albo abonament. Sam odejmie się od swojej koperty.';
 }

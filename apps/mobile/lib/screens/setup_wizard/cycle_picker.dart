@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
+import '../../widgets/date_field.dart';
 import '../../widgets/pill_chip.dart';
 
 /// "co miesiąc od 1.", "co 2 tygodnie", "ręcznie".
@@ -70,55 +70,31 @@ class CycleEditor extends StatelessWidget {
             ],
             onChanged: (d) => onChanged(Cycle.monthly(d ?? 1)),
           ),
-        if (cycle.kind == CycleKind.weeks)
-          Row(
-            children: [
-              DropdownButton<int>(
-                value: cycle.weeks ?? 1,
-                items: [
-                  for (var w = 1; w <= 8; w++)
-                    DropdownMenuItem(
-                      value: w,
-                      child: Text(l10n.cycleEveryWeeks(w)),
-                    ),
-                ],
-                onChanged: (w) => onChanged(
-                  Cycle(
-                    kind: CycleKind.weeks,
-                    weeks: w,
-                    anchorOn: cycle.anchorOn,
-                  ),
+        if (cycle.kind == CycleKind.weeks) ...[
+          DropdownButton<int>(
+            value: cycle.weeks ?? 1,
+            items: [
+              for (var w = 1; w <= 8; w++)
+                DropdownMenuItem(
+                  value: w,
+                  child: Text(l10n.cycleEveryWeeks(w)),
                 ),
-              ),
-              const SizedBox(width: 12),
-              TextButton(
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: cycle.anchorOn ?? DateTime.now(),
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(2100),
-                  );
-                  if (picked != null) {
-                    onChanged(
-                      Cycle(
-                        kind: CycleKind.weeks,
-                        weeks: cycle.weeks,
-                        anchorOn: picked,
-                      ),
-                    );
-                  }
-                },
-                child: Text(
-                  l10n.cycleFromDay(
-                    DateFormat(
-                      'd.MM.yyyy',
-                    ).format(cycle.anchorOn ?? DateTime.now()),
-                  ),
-                ),
-              ),
             ],
+            onChanged: (w) => onChanged(
+              Cycle(kind: CycleKind.weeks, weeks: w, anchorOn: cycle.anchorOn),
+            ),
           ),
+          const SizedBox(height: 12),
+          DateField(
+            label: l10n.cycleStart,
+            value: cycle.anchorOn ?? DateTime.now(),
+            firstDate: DateTime(2000),
+            lastDate: DateTime(2100),
+            onChanged: (day) => onChanged(
+              Cycle(kind: CycleKind.weeks, weeks: cycle.weeks, anchorOn: day),
+            ),
+          ),
+        ],
         if (cycle.kind == CycleKind.manual) Text(l10n.cycleManualHint),
       ],
     );

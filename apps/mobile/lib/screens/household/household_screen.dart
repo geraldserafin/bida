@@ -414,15 +414,17 @@ class _MoneyButtons extends StatelessWidget {
     );
     if (amount == null || amount <= 0 || !context.mounted) return;
     MoveOutcome? outcome;
-    final ok = await attemptMoney(
-      context,
-      () async => outcome = await state.change(
-        (repo) => withdraw
-            ? repo.withdraw(period.id, amount)
-            : repo.transfer(period.id, amount),
-      ),
-    );
-    if (!ok || !context.mounted || outcome == null) return;
+    if (withdraw) {
+      await attemptMoney(
+        context,
+        () async => outcome = await state.change(
+          (repo) => repo.withdraw(period.id, amount),
+        ),
+      );
+    } else {
+      outcome = await transferWithTopUp(context, state, period.id, amount);
+    }
+    if (!context.mounted || outcome == null) return;
     final messenger = ScaffoldMessenger.of(context);
     if (outcome!.usedUnconfirmed) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.usedUnconfirmed)));

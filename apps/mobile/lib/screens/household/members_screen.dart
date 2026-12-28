@@ -235,10 +235,13 @@ class MembersScreen extends StatelessWidget {
       action: l10n.evenOutAction(amount),
     );
     if (!pay || !context.mounted) return false;
-    return attemptMoney(
+    final outcome = await transferWithTopUp(
       context,
-      () => state.change((repo) => repo.transfer(household.current.id, -share)),
+      state,
+      household.current.id,
+      -share,
     );
+    return outcome != null;
   }
 
   /// F36: the dialog offers to take the shares back to the wallet.

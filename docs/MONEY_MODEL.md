@@ -42,6 +42,7 @@ Wszystkie kwoty są liczbami całkowitymi w groszach. Arytmetyka leży w czystym
 - Dopóki portfel jest na minusie, przelewy dają 409 `WalletNegative`.
 - Przelew większy niż saldo portfela daje 409 `NotEnoughMoney`.
 - Przelew opłacony niepotwierdzonymi pieniędzmi przechodzi. Odpowiedź ma wtedy `usedUnconfirmed: true` i aplikacja pokazuje ostrzeżenie.
+- Gdy ręczny przelew nie mieści się w portfelu (409 `NotEnoughMoney` albo `WalletNegative`), aplikacja pyta, czy dodać brakującą kwotę. Po zgodzie zapisuje ją jako zwykły wpływ z dzisiejszą datą i ponawia przelew.
 - Wycofać można najwyżej `min(udział, saldo skarbonki)` (`withdrawableOf`).
 - Korekta wpływu w dół, która robi minus, daje 409 `WalletWouldGoNegative`. Ponowne żądanie z `correction` wybiera jedno z dwóch:
   - `allowNegative`: minus zostaje do następnego wpływu,
@@ -68,7 +69,7 @@ Wszystkie kwoty są liczbami całkowitymi w groszach. Arytmetyka leży w czystym
 
 ## Koperty i plany (F11, F12, F19)
 
-- Koperty tworzą się w gospodarstwie, jako płaska lista bez podkopert. Nowe gospodarstwo dostaje 7 domyślnych kopert. Nazwa koperty jest unikalna bez względu na wielkość liter (409 `DuplicateEnvelopeName`).
+- Koperty tworzą się w gospodarstwie, jako płaska lista bez podkopert. Nowe gospodarstwo dostaje 7 domyślnych kopert. Kreator w aplikacji proponuje te same 7, ale zaznacza na start tylko „Mieszkanie i rachunki” i wysyła do API wybrane. Nazwa koperty jest unikalna bez względu na wielkość liter (409 `DuplicateEnvelopeName`).
 - Kopertę z wydatkami archiwizuje się zamiast usuwać (409 `EnvelopeHasExpenses`). Archiwizacja obniża plan w otwartych okresach do kwoty już wydanej. Ostatniej aktywnej koperty nie da się usunąć ani zarchiwizować (409 `LastEnvelope`).
 - Plan ustawia dowolny członek, jako jedną kwotę. Serwer odejmuje od niej część cykliczną, a resztę zapisuje jako część ręczną (`plans.manual_minor`). Plan nie może zejść poniżej kwoty wydanej (409 `PlanBelowSpent`). Podwyżka spowodowana wydatkiem nie zapisuje się w `plans`: liczy ją `planOf` z wydatków. Znika więc razem z wydatkiem i nie kopiuje się na następny okres. Suma planów może przekroczyć saldo skarbonki; wtedy `plansExceedBalance` w zestawieniu jest `true`.
 - Przy otwarciu nowego okresu część ręczna kopiuje się z poprzedniego, a część cykliczna liczy się od nowa (`createPeriod`). Zmiana reguł, okresów albo kopert wywołuje `refreshPlans`.
