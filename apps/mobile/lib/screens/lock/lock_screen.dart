@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../services/auth_service.dart';
+import '../../util/money_steps.dart';
 
 /// Full-screen unlock gate shown on launch and resume when a PIN is set.
 class LockScreen extends StatefulWidget {
@@ -10,12 +11,14 @@ class LockScreen extends StatefulWidget {
     super.key,
     required this.auth,
     required this.onUnlocked,
+    required this.onForgotten,
     this.onBiometricStart,
     this.onBiometricEnd,
   });
 
   final AuthService auth;
   final VoidCallback onUnlocked;
+  final Future<void> Function() onForgotten;
 
   /// Called around a biometric prompt so the host can ignore the
   /// pause/resume it triggers (which would otherwise re-lock the app).
@@ -28,6 +31,7 @@ class LockScreen extends StatefulWidget {
 
 class _LockScreenState extends State<LockScreen> {
   final _controller = TextEditingController();
+  final _focus = FocusNode();
   bool _error = false;
 
   /// Only true when the user has actually turned biometric unlock ON in
@@ -40,11 +44,13 @@ class _LockScreenState extends State<LockScreen> {
     // Run after the first frame so the native window is shown and focused —
     // otherwise the OS (e.g. Windows Hello) won't display its prompt.
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeStartBiometric());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -75,6 +81,18 @@ class _LockScreenState extends State<LockScreen> {
     }
   }
 
+  Future<void> _forgot() async {
+    final l10n = AppLocalizations.of(context);
+    final sure = await confirmDanger(
+      context,
+      title: l10n.forgotPin,
+      body: l10n.forgotPinBody,
+      action: l10n.forgotPinAction,
+    );
+    if (!sure || !mounted) return;
+    await attemptMoney(context, widget.onForgotten);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -98,7 +116,7 @@ class _LockScreenState extends State<LockScreen> {
                 const SizedBox(height: 24),
                 TextField(
                   controller: _controller,
-                  autofocus: true,
+                  focusNode: _focus,
                   obscureText: true,
                   keyboardType: TextInputType.number,
                   textAlign: TextAlign.center,
@@ -121,6 +139,8 @@ class _LockScreenState extends State<LockScreen> {
                     child: Text(l10n.unlock),
                   ),
                 ),
+                const SizedBox(height: 8),
+                TextButton(onPressed: _forgot, child: Text(l10n.forgotPin)),
                 if (_biometricOffered) ...[
                   const SizedBox(height: 8),
                   TextButton.icon(

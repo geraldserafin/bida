@@ -14,15 +14,22 @@ String cycleLabel(AppLocalizations l10n, Cycle cycle) => switch (cycle.kind) {
 
 /// Picks how a household cuts time into periods (F24).
 class CycleEditor extends StatelessWidget {
-  const CycleEditor({super.key, required this.cycle, required this.onChanged});
+  const CycleEditor({
+    super.key,
+    required this.cycle,
+    required this.onChanged,
+    this.weeksFrom,
+  });
 
   final Cycle cycle;
+  final DateTime? weeksFrom;
   final ValueChanged<Cycle> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ChipWrap(
@@ -39,7 +46,7 @@ class CycleEditor extends StatelessWidget {
                 Cycle(
                   kind: CycleKind.weeks,
                   weeks: cycle.weeks ?? 2,
-                  anchorOn: cycle.anchorOn ?? DateTime.now(),
+                  anchorOn: cycle.anchorOn ?? weeksFrom ?? DateTime.now(),
                 ),
               ),
             ),
@@ -118,7 +125,11 @@ class CycleEditor extends StatelessWidget {
   }
 }
 
-Future<Cycle?> showCyclePicker(BuildContext context, Cycle initial) {
+Future<Cycle?> showCyclePicker(
+  BuildContext context,
+  Cycle initial, {
+  DateTime? weeksFrom,
+}) {
   var cycle = initial;
   final l10n = AppLocalizations.of(context);
   return showDialog<Cycle>(
@@ -128,6 +139,7 @@ Future<Cycle?> showCyclePicker(BuildContext context, Cycle initial) {
         title: Text(l10n.cycle),
         content: CycleEditor(
           cycle: cycle,
+          weeksFrom: weeksFrom,
           onChanged: (c) => setState(() => cycle = c),
         ),
         actions: [

@@ -80,14 +80,16 @@ class WalletScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: TransactionRow(
-                      color: e.isIn ? c.accent : c.textMuted,
+                      color: e.isIn && !_planned(e) ? c.accent : c.textMuted,
                       title: _title(l10n, e),
                       details: _date.format(e.onDate),
                       amount:
                           '${e.isIn ? '+' : '−'}${formatMinor(e.amountMinor)}',
                       tone: e.estimated
                           ? AmountTone.estimate
-                          : (e.isIn ? AmountTone.income : AmountTone.normal),
+                          : (e.isIn && !_planned(e)
+                                ? AmountTone.income
+                                : AmountTone.normal),
                       onTap: e.kind == WalletEntryKind.income
                           ? () => showIncomeSheet(context, existing: e)
                           : null,
@@ -101,9 +103,15 @@ class WalletScreen extends StatelessWidget {
     );
   }
 
+  static bool _planned(WalletEntry e) =>
+      e.kind == WalletEntryKind.income && e.onDate.isAfter(DateTime.now());
+
   String _title(AppLocalizations l10n, WalletEntry e) => switch (e.kind) {
-    WalletEntryKind.income =>
-      '${e.note ?? l10n.income}${e.estimated ? ' · ${l10n.estimated}' : ''}',
+    WalletEntryKind.income => [
+      e.note ?? l10n.income,
+      if (_planned(e)) l10n.plannedIncome,
+      if (e.estimated) l10n.estimated,
+    ].join(' · '),
     WalletEntryKind.transfer => l10n.transferTo(e.householdName ?? ''),
     WalletEntryKind.withdrawal => l10n.withdrawalFrom(e.householdName ?? ''),
     WalletEntryKind.giveBack => l10n.returnedFrom(e.householdName ?? ''),
@@ -135,6 +143,7 @@ class _IncomeSheetState extends State<_IncomeSheet> {
   /// A new income can come every month on its day (a recurring rule, F25).
   bool _recurring = false;
   bool _saving = false;
+  String? _amountError;
 
   @override
   void initState() {
@@ -156,8 +165,10 @@ class _IncomeSheetState extends State<_IncomeSheet> {
   }
 
   Future<void> _save() async {
-    final minor = ((parseAmount(_amount.text) ?? 0) * 100).round();
-    if (minor <= 0) return;
+    final problem = amountProblem(AppLocalizations.of(context), _amount.text);
+    setState(() => _amountError = problem);
+    if (problem != null) return;
+    final minor = parseMinor(_amount.text)!;
     setState(() => _saving = true);
     final state = context.read<BudgetState>();
     final note = _note.text.trim().isEmpty ? null : _note.text.trim();
@@ -253,6 +264,8 @@ class _IncomeSheetState extends State<_IncomeSheet> {
             label: l10n.amount,
             controller: _amount,
             autofocus: true,
+            error: _amountError,
+            onChanged: (_) => setState(() => _amountError = null),
           ),
           const SizedBox(height: 12),
           ValueRow(
@@ -281,7 +294,8 @@ class _IncomeSheetState extends State<_IncomeSheet> {
               ),
             ],
           ),
-          if (widget.existing == null)
+          if (widget.existing == null) ...[
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
@@ -297,6 +311,7 @@ class _IncomeSheetState extends State<_IncomeSheet> {
                 ),
               ],
             ),
+          ],
           const SizedBox(height: 16),
           AppButton(label: l10n.save, busy: _saving, onPressed: _save),
           if (widget.existing != null) ...[

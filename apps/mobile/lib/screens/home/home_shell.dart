@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/budget_state.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/bottom_menu.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../history/history_screen.dart';
@@ -20,6 +21,13 @@ class HomeShell extends StatefulWidget {
 class HomeShellState extends State<HomeShell> {
   AppTab _tab = AppTab.dashboard;
 
+  static const _screens = [
+    DashboardScreen(),
+    HistoryScreen(),
+    RecurringRulesScreen(),
+    HouseholdScreen(),
+  ];
+
   /// Shows [tab], e.g. the household when it is tapped on the dashboard.
   void select(AppTab tab) => setState(() => _tab = tab);
 
@@ -36,19 +44,26 @@ class HomeShellState extends State<HomeShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) select(AppTab.dashboard);
       },
-      child: Scaffold(
-        body: IndexedStack(
-          index: _tab.index,
-          children: const [
-            DashboardScreen(),
-            HistoryScreen(),
-            RecurringRulesScreen(),
-            HouseholdScreen(),
+      child: Material(
+        color: AppColors.of(context).background,
+        child: Column(
+          children: [
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: hasHouseholds,
+                child: IndexedStack(
+                  index: _tab.index,
+                  children: [
+                    for (final (i, screen) in _screens.indexed)
+                      HeroMode(enabled: i == _tab.index, child: screen),
+                  ],
+                ),
+              ),
+            ),
+            if (hasHouseholds) BottomMenu(current: _tab, onSelect: select),
           ],
         ),
-        bottomNavigationBar: hasHouseholds
-            ? BottomMenu(current: _tab, onSelect: select)
-            : null,
       ),
     );
   }

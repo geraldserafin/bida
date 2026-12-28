@@ -97,7 +97,7 @@ class _MenuItem extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AppIconView(icon),
+            AppIconView(icon, color: active ? c.primary : c.textMuted),
             const SizedBox(height: 4),
             Text(
               label,

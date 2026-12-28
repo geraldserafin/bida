@@ -103,6 +103,7 @@ class BigAmountField extends StatelessWidget {
     this.autofocus = false,
     this.onChanged,
     this.inputFormatters,
+    this.enabled = true,
   });
 
   final String label;
@@ -115,6 +116,7 @@ class BigAmountField extends StatelessWidget {
   final bool autofocus;
   final ValueChanged<String>? onChanged;
   final List<TextInputFormatter>? inputFormatters;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +148,7 @@ class BigAmountField extends StatelessWidget {
               child: TextField(
                 controller: controller,
                 autofocus: autofocus,
+                enabled: enabled,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -159,6 +162,7 @@ class BigAmountField extends StatelessWidget {
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
                   hintText: '0,00',
                   hintStyle: style.copyWith(color: c.borderStrong),
                 ),

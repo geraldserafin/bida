@@ -78,6 +78,22 @@ void main() {
     expect(auth.status, AuthStatus.signedIn);
   });
 
+  test('a used link without a session is told, until a new code', () async {
+    backend.on(
+      'POST /auth/magic-link/token',
+      (_) => Reply.error(401, 'InvalidLogin'),
+    );
+    backend.on('GET /auth/me', (_) => Reply.error(401, 'Unauthorized'));
+    backend.on('POST /auth/magic-link', (_) => const Reply(null, status: 204));
+
+    await auth.restore(linkToken: 'x' * 30);
+    expect(auth.status, AuthStatus.signedOut);
+    expect(auth.linkFailed, isTrue);
+
+    await auth.requestLink('ann@example.com');
+    expect(auth.linkFailed, isFalse);
+  });
+
   test('a code signs in, signing out ends it', () async {
     backend.on(
       'POST /auth/magic-link/code',

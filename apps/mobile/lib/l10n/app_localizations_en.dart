@@ -108,7 +108,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get useBiometrics => 'Use biometrics';
 
   @override
-  String get biometricReason => 'Authenticate to unlock Money Planner';
+  String get biometricReason => 'Unlock Bida';
 
   @override
   String get pinSaved => 'PIN saved';
@@ -258,10 +258,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consent =>
-      'I accept the information on processing my data (e-mail, name, budget data).';
+      'Bida stores your e-mail address, your name and your budget data so the app can work. Members of your households see your name or address and what you do in the household; only you see your wallet. You can delete your account and data in Settings.';
 
   @override
-  String get consentRequired => 'Tick the consent to sign in.';
+  String get consentRequired => 'Without your consent we cannot sign you in.';
 
   @override
   String get recurringTab => 'Recurring';
@@ -274,7 +274,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wizardStartBody =>
-      'Five short steps: envelopes, sharing, income, bills and putting the money into envelopes.';
+      'A few short steps: a household, its envelopes, your first income and a transfer.';
 
   @override
   String get wizardStart => 'Let\'s start';
@@ -302,7 +302,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String applyAllExpenses(String name) {
-    return 'Apply all recurring expenses: $name';
+    return 'Apply all in “$name”';
   }
 
   @override
@@ -508,7 +508,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errMemberFrozen =>
-      'You are frozen in this household: even out your share to spend again.';
+      'The owner froze you in this household, so you cannot add expenses. Only an owner can unfreeze you.';
 
   @override
   String errNegativeShare(String list) {
@@ -945,8 +945,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get withdraw => 'Withdraw';
 
   @override
-  String get withdrawHint =>
-      'At most your share and at most what is in the piggy bank.';
+  String withdrawHint(String amount) {
+    return 'You can withdraw at most $amount.';
+  }
 
   @override
   String withdrawalFrom(String name) {
@@ -1103,7 +1104,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String piggyBalanceShort(String amount) {
-    return 'Piggy bank balance: $amount · tap for details';
+    return 'Piggy bank balance: $amount (free + left in the plans)';
   }
 
   @override
@@ -1207,4 +1208,208 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signedInLabel => 'Signed in';
+
+  @override
+  String get amountInvalid =>
+      'This is not an amount. Type e.g. 1300 or 1300.50.';
+
+  @override
+  String get chooseEnvelope => 'Choose an envelope';
+
+  @override
+  String get enterName => 'Enter a name';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get customEnvelope => 'Your own envelope';
+
+  @override
+  String get customEnvelopeHint => 'e.g. Savings';
+
+  @override
+  String get householdNameTaken =>
+      'You already have a household with this name';
+
+  @override
+  String firstPeriodEndOn(String date) {
+    return 'The first period ends on $date';
+  }
+
+  @override
+  String get wizardStopTitle => 'Stop here?';
+
+  @override
+  String get wizardStopBody =>
+      'Nothing has been saved yet. The household is created after the last step.';
+
+  @override
+  String get wizardStop => 'Stop';
+
+  @override
+  String get consentTitle => 'Your data in Bida';
+
+  @override
+  String get consentAccept => 'I accept';
+
+  @override
+  String get codeResent =>
+      'A new code is on its way. The old one no longer works.';
+
+  @override
+  String get tooManyCodes =>
+      'Too many codes in one hour. Use the last one or try again later.';
+
+  @override
+  String get loginLinkUsed =>
+      'This link was already used or has expired. Send yourself a new code.';
+
+  @override
+  String get currentPin => 'Current PIN';
+
+  @override
+  String get forgotPin => 'I forgot my PIN';
+
+  @override
+  String get forgotPinBody =>
+      'We will sign you out and remove the PIN from this device. You can sign in again with a code from an e-mail.';
+
+  @override
+  String get forgotPinAction => 'Sign out and remove the PIN';
+
+  @override
+  String ruleNext(String day) {
+    return 'next: $day';
+  }
+
+  @override
+  String applyEarly(String name, String day, String amount) {
+    return '“$name” is due on $day. Add $amount already today?';
+  }
+
+  @override
+  String applyEstimateOn(String day) {
+    return 'It is due on $day. Enter the real amount.';
+  }
+
+  @override
+  String appliedCount(int applied) {
+    return 'Added: $applied.';
+  }
+
+  @override
+  String appliedCountTodo(int applied, int todo) {
+    return 'Added: $applied, waiting on the to-do list: $todo.';
+  }
+
+  @override
+  String get plannedIncome => 'planned';
+
+  @override
+  String get noExpensesYet => 'No expenses in this household yet.';
+
+  @override
+  String get closedOnlyTitle =>
+      'This period is closed: you can only change the title.';
+
+  @override
+  String shareWarning(String amount) {
+    return 'You will spend more than you have in this piggy bank: your share will be $amount.';
+  }
+
+  @override
+  String get forWhomHint =>
+      'Only a note to filter by. It does not split the cost.';
+
+  @override
+  String stepPlanPartlyBody(String short, String free) {
+    return 'The plan of the envelope is $short short and only $free is free.';
+  }
+
+  @override
+  String broughtAndRaised(String transfer, String raised) {
+    return '$transfer came from the wallet, the plan went up by $raised.';
+  }
+
+  @override
+  String brought(String amount) {
+    return '$amount came from the wallet.';
+  }
+
+  @override
+  String get remainingPlans => 'Left in the plans';
+
+  @override
+  String get planNoMoney =>
+      'There is no money here yet. Transfer some from the wallet to start planning.';
+
+  @override
+  String leftoverHint(String date) {
+    return 'What is left after $date goes on to the next period as everybody\'s money. It cannot go back to a wallet then.';
+  }
+
+  @override
+  String withdrawNobodys(String amount) {
+    return 'Nobody\'s money ($amount) cannot be withdrawn.';
+  }
+
+  @override
+  String deleteHouseholdLost(String amount) {
+    return 'Nobody\'s money ($amount) will be lost.';
+  }
+
+  @override
+  String get evenOutTitle => 'Even out your share first';
+
+  @override
+  String evenOutBody(String amount) {
+    return 'You spent $amount more than you put in. Pay it in from the wallet and you can leave.';
+  }
+
+  @override
+  String evenOutAction(String amount) {
+    return 'Pay in $amount';
+  }
+
+  @override
+  String freezeConfirm(String name) {
+    return 'Freeze $name? This person will not be able to add expenses. Once their share is not negative, they leave the household after their next transfer or when the period ends. You can unfreeze them before that.';
+  }
+
+  @override
+  String get errForbidden => 'You may not make this change.';
+
+  @override
+  String cycleMovesNext(String from, String to) {
+    return 'The next period ($from – $to) is already open. Its end will move to fit the new cycle.';
+  }
+
+  @override
+  String cycleMovedNext(String from, String to) {
+    return 'The next period is now $from – $to.';
+  }
+
+  @override
+  String get change => 'Change';
+
+  @override
+  String get deleteEnvelope => 'Delete envelope';
+
+  @override
+  String deleteEnvelopeConfirm(String name) {
+    return 'Delete the envelope “$name” and its plan?';
+  }
+
+  @override
+  String inviteSent(String email) {
+    return 'The invitation went to $email.';
+  }
+
+  @override
+  String get closedCarriedAlone =>
+      'This money is waiting in the current period and is still yours.';
 }

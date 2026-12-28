@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../data/api_exception.dart';
 import '../l10n/app_localizations.dart';
 
+final emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
 /// What to tell the user when a request failed.
 String apiErrorMessage(AppLocalizations l10n, ApiException error) =>
     switch (error.failure) {

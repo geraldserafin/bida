@@ -61,12 +61,7 @@ class RecurringRulesScreen extends StatelessWidget {
                 AppButton(
                   label: l10n.applyAllExpenses(state.household!.name),
                   kind: ButtonKind.secondary,
-                  onPressed: () => attemptMoney(
-                    context,
-                    () => state.change(
-                      (repo) => repo.applyAllRules(state.household!.id),
-                    ),
-                  ),
+                  onPressed: () => _applyAll(context),
                 ),
               ],
             ],
@@ -86,12 +81,41 @@ class RecurringRulesScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _applyAll(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final state = context.read<BudgetState>();
+    final messenger = ScaffoldMessenger.of(context);
+    ({int applied, int todo})? result;
+    final ok = await attemptMoney(
+      context,
+      () async => result = await state.change(
+        (repo) => repo.applyAllRules(state.household!.id),
+      ),
+    );
+    if (!ok || result == null) return;
+    final (:applied, :todo) = result!;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          todo > 0
+              ? l10n.appliedCountTodo(applied, todo)
+              : applied > 0
+              ? l10n.appliedCount(applied)
+              : l10n.appliedNothing,
+        ),
+      ),
+    );
+  }
+
   String _heading(AppLocalizations l10n, RuleKind kind) => switch (kind) {
     RuleKind.income => l10n.rulesIncomes,
     RuleKind.transfer => l10n.rulesTransfers,
     RuleKind.expense => l10n.rulesExpenses,
   };
 }
+
+final _shortDay = DateFormat('d.MM');
+final _fullDay = DateFormat('d.MM.yyyy');
 
 String scheduleLabel(AppLocalizations l10n, RecurringRule r) =>
     r.frequency == RuleFrequency.monthly
@@ -135,6 +159,8 @@ class _RuleRow extends StatelessWidget {
                     if (household != null) household.name,
                     if (rule.estimated) l10n.estimated,
                     if (rule.toNextPeriod) l10n.toNextPeriod,
+                    if (rule.nextOn != null)
+                      l10n.ruleNext(_shortDay.format(rule.nextOn!)),
                   ].join(' · '),
                   style: TextStyle(color: c.textMuted),
                 ),
@@ -177,14 +203,39 @@ Future<void> applyRuleNow(BuildContext context, RecurringRule rule) async {
   final l10n = AppLocalizations.of(context);
   final state = context.read<BudgetState>();
   final messenger = ScaffoldMessenger.of(context);
-  final amount = rule.estimated
-      ? await askAmount(
-          context,
-          title: l10n.applyNow,
-          message: l10n.applyEstimateHint,
-          initialMinor: rule.amountMinor,
-        )
-      : rule.amountMinor;
+  final next = rule.nextOn;
+  final periodEnd = state.households
+      .where((h) => h.id == rule.householdId)
+      .firstOrNull
+      ?.current
+      .endsOn;
+  if (next == null ||
+      (rule.kind == RuleKind.expense &&
+          periodEnd != null &&
+          next.isAfter(periodEnd))) {
+    messenger.showSnackBar(SnackBar(content: Text(l10n.appliedNothing)));
+    return;
+  }
+  final day = _fullDay.format(next);
+  final int? amount;
+  if (rule.estimated) {
+    amount = await askAmount(
+      context,
+      title: l10n.applyNow,
+      message: l10n.applyEstimateOn(day),
+      initialMinor: rule.amountMinor,
+    );
+  } else if (next.isAfter(DateTime.now())) {
+    final early = await confirmDanger(
+      context,
+      title: l10n.applyNow,
+      body: l10n.applyEarly(rule.name, day, formatMinor(rule.amountMinor)),
+      action: l10n.add,
+    );
+    amount = early ? rule.amountMinor : null;
+  } else {
+    amount = rule.amountMinor;
+  }
   if (amount == null || !context.mounted) return;
   ({int applied, int todo})? result;
   final ok = await attemptMoney(
@@ -239,6 +290,9 @@ class _RuleSheetState extends State<_RuleSheet> {
   String? _householdId;
   String? _envelopeId;
   bool _saving = false;
+  String? _nameError;
+  String? _amountError;
+  String? _envelopeError;
 
   @override
   void initState() {
@@ -263,13 +317,19 @@ class _RuleSheetState extends State<_RuleSheet> {
         ? incomes.where((r) => r.id == _incomeRuleId).firstOrNull
         : null;
     if (_follows && income == null) return;
-    final minor =
-        income?.amountMinor ?? ((parseAmount(_amount.text) ?? 0) * 100).round();
     if (_name.text.trim().isEmpty && income != null) {
       _name.text = income.name;
     }
-    if (minor <= 0 || _name.text.trim().isEmpty) return;
-    if (_kind == RuleKind.expense && _envelopeId == null) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _nameError = _name.text.trim().isEmpty ? l10n.enterName : null;
+      _amountError = income == null ? amountProblem(l10n, _amount.text) : null;
+      _envelopeError = _kind == RuleKind.expense && _envelopeId == null
+          ? l10n.chooseEnvelope
+          : null;
+    });
+    if ((_nameError ?? _amountError ?? _envelopeError) != null) return;
+    final minor = income?.amountMinor ?? parseMinor(_amount.text)!;
     setState(() => _saving = true);
     final state = context.read<BudgetState>();
     final rule = RecurringRule(
@@ -289,10 +349,10 @@ class _RuleSheetState extends State<_RuleSheet> {
       incomeRuleId: _follows ? _incomeRuleId : null,
       active: widget.existing?.active ?? true,
     );
-    final ok = await attemptMoney(
-      context,
-      () => state.change((repo) => repo.saveRule(rule)),
-    );
+    final ok = await attemptMoney(context, () async {
+      await state.repository.saveRule(rule);
+      await state.syncNow();
+    });
     if (!mounted) return;
     if (ok) {
       Navigator.of(context).pop();
@@ -373,7 +433,12 @@ class _RuleSheetState extends State<_RuleSheet> {
               ],
             ),
           const SizedBox(height: 12),
-          LabeledField(label: l10n.name, controller: _name),
+          LabeledField(
+            label: l10n.name,
+            controller: _name,
+            errorText: _nameError,
+            onChanged: (_) => setState(() => _nameError = null),
+          ),
           if (_kind == RuleKind.transfer && incomes.isNotEmpty) ...[
             const SizedBox(height: 12),
             FieldLabel(l10n.transferHowMuch),
@@ -402,7 +467,12 @@ class _RuleSheetState extends State<_RuleSheet> {
           ],
           if (!follows) ...[
             const SizedBox(height: 12),
-            BigAmountField(label: l10n.amount, controller: _amount),
+            BigAmountField(
+              label: l10n.amount,
+              controller: _amount,
+              error: _amountError,
+              onChanged: (_) => setState(() => _amountError = null),
+            ),
           ],
           if (_kind != RuleKind.income) ...[
             const SizedBox(height: 12),
@@ -433,11 +503,15 @@ class _RuleSheetState extends State<_RuleSheet> {
                     PillChip(
                       label: e.name,
                       selected: _envelopeId == e.id,
-                      onTap: () => setState(() => _envelopeId = e.id),
+                      onTap: () => setState(() {
+                        _envelopeId = e.id;
+                        _envelopeError = null;
+                      }),
                     ),
                 ],
               ),
             ),
+            if (_envelopeError != null) FieldError(_envelopeError!),
           ],
           if (!follows) ...[
             const SizedBox(height: 12),

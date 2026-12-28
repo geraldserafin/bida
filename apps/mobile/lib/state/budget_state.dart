@@ -88,6 +88,18 @@ class BudgetState extends ChangeNotifier {
   PeriodSummary? _summary;
   PeriodSummary? get summary => _summary;
 
+  PeriodSummary? _currentSummary;
+  PeriodSummary? get currentSummary => _currentSummary;
+
+  List<EnvelopeFigures> inOrder(PeriodSummary summary) {
+    int place(EnvelopeFigures e) =>
+        _envelopes.indexWhere((x) => x.id == e.envelopeId);
+    return [...summary.envelopes]..sort((a, b) => place(a).compareTo(place(b)));
+  }
+
+  Member? memberWith(String? email) =>
+      _members.where((m) => m.email == email).firstOrNull;
+
   List<Envelope> _envelopes = const [];
 
   /// Of the household on screen, archived ones too.
@@ -136,6 +148,7 @@ class BudgetState extends ChangeNotifier {
       _todo = const [];
       _unseen = const [];
       _summary = null;
+      _currentSummary = null;
       _loading = true;
       notifyListeners();
     }
@@ -181,12 +194,16 @@ class BudgetState extends ChangeNotifier {
     if (h == null) {
       _periods = const [];
       _summary = null;
+      _currentSummary = null;
       _envelopes = const [];
       _members = const [];
     } else {
       _periods = (await repository.periods(h.id)).reversed.toList();
       final p = period ?? h.current;
       _summary = await repository.periodSummary(p.id);
+      _currentSummary = p.id == h.current.id
+          ? _summary
+          : await repository.periodSummary(h.current.id);
       _envelopes = await repository.envelopes(h.id);
       _members = await repository.members(h.id);
     }

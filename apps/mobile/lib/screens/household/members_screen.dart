@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
+import '../../state/auth_state.dart';
 import '../../state/budget_state.dart';
+import '../../util/api_errors.dart';
 import '../../theme/app_theme.dart';
 import '../../util/money_format.dart';
 import '../../util/money_steps.dart';
@@ -25,6 +27,7 @@ class MembersScreen extends StatelessWidget {
     final household = state.household;
     if (household == null) return const SizedBox.shrink();
     final owner = household.isOwner;
+    final me = context.watch<AuthState>().email;
     return Scaffold(
       appBar: FormTopBar(title: l10n.members, where: household.name),
       body: ListView(
@@ -41,7 +44,7 @@ class MembersScreen extends StatelessWidget {
                 ].join(' · '),
                 style: TextStyle(color: m.shareMinor < 0 ? c.danger : null),
               ),
-              trailing: owner
+              trailing: owner && m.email != me
                   ? PopupMenuButton<String>(
                       onSelected: (a) => _act(context, household, m, a),
                       itemBuilder: (_) => [
@@ -141,6 +144,15 @@ class MembersScreen extends StatelessWidget {
           ),
         );
       case 'freeze':
+        if (!m.frozen) {
+          final yes = await confirmDanger(
+            context,
+            title: l10n.freeze,
+            body: l10n.freezeConfirm(m.displayName),
+            action: l10n.freeze,
+          );
+          if (!yes || !context.mounted) return;
+        }
         await attemptMoney(
           context,
           () => state.change(
@@ -166,35 +178,66 @@ class MembersScreen extends StatelessWidget {
   Future<void> _invite(BuildContext context, Household household) async {
     final l10n = AppLocalizations.of(context);
     final state = context.read<BudgetState>();
+    final messenger = ScaffoldMessenger.of(context);
     final email = TextEditingController();
+    String? error;
     final send = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.invite),
-        content: TextField(
-          controller: email,
-          autofocus: true,
-          keyboardType: TextInputType.emailAddress,
-          decoration: InputDecoration(labelText: l10n.email),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: Text(l10n.invite),
+          content: TextField(
+            controller: email,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            decoration: InputDecoration(
+              labelText: l10n.email,
+              errorText: error,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => emailPattern.hasMatch(email.text.trim())
+                  ? Navigator.of(ctx).pop(true)
+                  : setState(() => error = l10n.enterValidEmail),
+              child: Text(l10n.send),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.send),
-          ),
-        ],
       ),
     );
     final address = email.text.trim();
     email.dispose();
-    if (send != true || address.isEmpty || !context.mounted) return;
-    await attemptMoney(
+    if (send != true || !context.mounted) return;
+    final sent = await attemptMoney(
       context,
       () => state.change((repo) => repo.invite(household.id, address)),
+    );
+    if (!sent) return;
+    messenger.showSnackBar(SnackBar(content: Text(l10n.inviteSent(address))));
+  }
+
+  Future<bool> _evenOut(BuildContext context, Household household) async {
+    final l10n = AppLocalizations.of(context);
+    final state = context.read<BudgetState>();
+    final share =
+        state.memberWith(context.read<AuthState>().email)?.shareMinor ?? 0;
+    if (share >= 0) return true;
+    final amount = formatMinor(-share);
+    final pay = await confirmDanger(
+      context,
+      title: l10n.evenOutTitle,
+      body: l10n.evenOutBody(amount),
+      action: l10n.evenOutAction(amount),
+    );
+    if (!pay || !context.mounted) return false;
+    return attemptMoney(
+      context,
+      () => state.change((repo) => repo.transfer(household.current.id, -share)),
     );
   }
 
@@ -202,6 +245,7 @@ class MembersScreen extends StatelessWidget {
   Future<void> _leave(BuildContext context, Household household) async {
     final l10n = AppLocalizations.of(context);
     final state = context.read<BudgetState>();
+    if (!await _evenOut(context, household) || !context.mounted) return;
     final choice = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

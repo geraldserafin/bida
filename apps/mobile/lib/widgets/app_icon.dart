@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../theme/app_theme.dart';
+
 /// The icons of the design, exported from Figma into `assets/icons/`. Each is
 /// drawn at the size it was exported at.
 enum AppIcon {
@@ -29,9 +31,10 @@ enum AppIcon {
 
 /// Draws an [AppIcon] at its own size.
 class AppIconView extends StatelessWidget {
-  const AppIconView(this.icon, {super.key, this.semanticLabel});
+  const AppIconView(this.icon, {super.key, this.semanticLabel, this.color});
 
   final AppIcon icon;
+  final Color? color;
   final String? semanticLabel;
 
   @override
@@ -40,6 +43,9 @@ class AppIconView extends StatelessWidget {
     width: icon.size,
     height: icon.size,
     semanticsLabel: semanticLabel,
+    colorFilter: color == null
+        ? null
+        : ColorFilter.mode(color!, BlendMode.srcIn),
   );
 }
 
@@ -62,6 +68,6 @@ class AppIconButton extends StatelessWidget {
     onPressed: onPressed,
     padding: EdgeInsets.zero,
     constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-    icon: AppIconView(icon),
+    icon: AppIconView(icon, color: AppColors.of(context).text),
   );
 }

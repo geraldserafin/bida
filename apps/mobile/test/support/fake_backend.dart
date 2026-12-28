@@ -322,3 +322,52 @@ Map<String, Object?> userJson(String email) => {
   'name': null,
   'createdAt': '2026-01-01T00:00:00Z',
 };
+
+Map<String, Object?> incomeJson(int amountMinor) => {
+  'id': 'w1',
+  'kind': 'income',
+  'amountMinor': amountMinor,
+  'onDate': '2026-07-01',
+  'note': null,
+  'estimated': false,
+  'householdId': null,
+  'householdName': null,
+  'ruleId': null,
+  'createdAt': _stamp,
+};
+
+Map<String, Object?> moveJson(int amountMinor) => {
+  'move': {
+    'id': 'm1',
+    'periodId': 'p1',
+    'kind': 'transfer',
+    'userId': 'u1',
+    'userName': 'ann@example.com',
+    'amountMinor': amountMinor,
+    'madeAt': _stamp,
+    'ruleId': null,
+  },
+  'walletMinor': 0,
+  'usedUnconfirmed': false,
+  'plansExceedBalance': false,
+};
+
+Map<String, Object?> ruleJson({String? nextOn}) => {
+  'id': 'r1',
+  'kind': 'income',
+  'userId': 'u1',
+  'householdId': null,
+  'envelopeId': null,
+  'name': 'Wypłata',
+  'amountMinor': 420000,
+  'estimated': false,
+  'frequency': 'monthly',
+  'dayOfMonth': 28,
+  'everyWeeks': null,
+  'anchorOn': null,
+  'startsOn': '2026-07-01',
+  'target': null,
+  'incomeRuleId': null,
+  'active': true,
+  'nextOn': nextOn,
+};

@@ -68,7 +68,10 @@ void main() {
 
     await tester.tap(find.text('Anuluj'));
     await tester.pumpAndSettle();
-    expect(find.text('Zaznacz zgodę, aby się zalogować.'), findsOneWidget);
+    expect(
+      find.text('Bez Twojej zgody nie możemy Cię zalogować.'),
+      findsOneWidget,
+    );
     expect(backend.requests, isEmpty);
 
     // confirming the consent dialog sends the code

@@ -18,6 +18,9 @@ class AuthRepository {
   final api.Transport _transport;
   final SessionStore session;
 
+  String? _name;
+  String? get name => _name;
+
   /// E-mails a link and a code to the address.
   Future<void> requestLink(String email) => guard(
     () => _api.auth.authRequestLink(body: api.RequestLink(email: email)),
@@ -57,13 +60,16 @@ class AuthRepository {
   Future<String> _keep(api.AuthResult result) async {
     final token = result.token;
     if (token != null) await session.save(token);
+    _name = result.user.name;
     return result.user.email;
   }
 
   /// The e-mail of the user this device is signed in as, or null when it is not.
   Future<String?> currentUser() async {
     try {
-      return (await guard(() => _api.auth.authMe())).email;
+      final user = await guard(() => _api.auth.authMe());
+      _name = user.name;
+      return user.email;
     } on ApiException catch (error) {
       if (error.failure == ApiFailure.unauthorized) return null;
       rethrow;
@@ -75,8 +81,12 @@ class AuthRepository {
   Future<void> signOut() async {
     try {
       await guard(() => _api.auth.authLogout());
-    } on ApiException {
+    } on ApiException catch (error) {
       // the token is dropped below either way
+      if (_transport == api.Transport.cookie &&
+          error.failure == ApiFailure.unreachable) {
+        rethrow;
+      }
     }
     await session.clear();
   }

@@ -14,8 +14,6 @@ import '../../widgets/google_button.dart';
 import '../../widgets/labeled_field.dart';
 import '../../widgets/logo_box.dart';
 
-final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
-
 /// Signing in without a password: the user gets a code (and a link) by e-mail
 /// and types the code here, or continues with Google. Either way they first
 /// accept how their data is processed.
@@ -39,6 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _sentTo;
   bool _consent = false;
   bool _busy = false;
+  bool _resent = false;
   String? _error;
 
   /// Google sign-ins that came back without signing the user in. After a few
@@ -82,7 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.loginHeadline),
+        title: Text(l10n.consentTitle),
         content: SingleChildScrollView(
           child: Text(
             l10n.consent,
@@ -99,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
           FilledButton(
             key: LoginScreen.consentKey,
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(MaterialLocalizations.of(dialogContext).okButtonLabel),
+            child: Text(l10n.consentAccept),
           ),
         ],
       ),
@@ -124,6 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final l10n = AppLocalizations.of(context);
     setState(() {
       _busy = true;
+      _resent = false;
       _error = null;
     });
     try {
@@ -132,9 +132,11 @@ class _LoginScreenState extends State<LoginScreen> {
     } on ApiException catch (error) {
       if (!mounted) return false;
       setState(
-        () => _error = error.tag == 'InvalidLogin'
-            ? l10n.invalidCode
-            : apiErrorMessage(l10n, error),
+        () => _error = switch (error.tag) {
+          'InvalidLogin' => l10n.invalidCode,
+          'TooManyRequests' => l10n.tooManyCodes,
+          _ => apiErrorMessage(l10n, error),
+        },
       );
       return false;
     } finally {
@@ -148,9 +150,11 @@ class _LoginScreenState extends State<LoginScreen> {
     final auth = context.read<AuthState>();
     if (!await _ensureConsented()) return;
     final email = _emailController.text.trim();
+    final again = _sentTo == email;
     final sent = await _run(() => auth.requestLink(email));
     if (sent && mounted) {
       setState(() {
+        _resent = again;
         _sentTo = email;
         _codeController.clear();
       });
@@ -250,6 +254,15 @@ class _LoginScreenState extends State<LoginScreen> {
                           color: c.textMuted,
                         ),
                       ),
+                      if (sentTo == null &&
+                          _error == null &&
+                          context.watch<AuthState>().linkFailed) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          l10n.loginLinkUsed,
+                          style: TextStyle(color: c.danger, fontSize: 14),
+                        ),
+                      ],
                       const SizedBox(height: 24),
                       LabeledField(
                         fieldKey: LoginScreen.emailFieldKey,
@@ -267,7 +280,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         textInputAction: TextInputAction.done,
                         autofocus: true,
                         validator: (v) =>
-                            _emailPattern.hasMatch((v ?? '').trim())
+                            emailPattern.hasMatch((v ?? '').trim())
                             ? null
                             : l10n.enterValidEmail,
                         onSubmitted: (_) => _sendCode(),
@@ -346,6 +359,10 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ],
       ),
+      if (_resent) ...[
+        const SizedBox(height: 8),
+        Text(l10n.codeResent, style: TextStyle(color: c.accent, fontSize: 13)),
+      ],
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerLeft,

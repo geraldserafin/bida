@@ -96,13 +96,14 @@ class _MoneyPlannerAppState extends State<MoneyPlannerApp> {
             theme: AppTheme.light,
             darkTheme: AppTheme.dark,
             themeMode: settings.themeMode,
-            builder: kIsWeb
-                ? (context, child) => PhoneFrame(child: child!)
-                : null,
+            builder: (context, child) {
+              final locked = LockGate(child: child!);
+              return kIsWeb ? PhoneFrame(child: locked) : locked;
+            },
             locale: const Locale('pl'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const LockGate(child: AuthGate(child: HomeShell())),
+            home: const AuthGate(child: HomeShell()),
           ),
         ),
       ),

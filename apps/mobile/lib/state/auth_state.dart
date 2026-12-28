@@ -45,6 +45,12 @@ class AuthState extends ChangeNotifier {
   String? _email;
   String? get email => _email;
 
+  String? _name;
+  String? get name => _name;
+
+  bool _linkFailed = false;
+  bool get linkFailed => _linkFailed;
+
   /// Why the server could not be asked who is signed in, or null.
   ApiException? _restoreError;
   ApiException? get restoreError => _restoreError;
@@ -59,15 +65,18 @@ class AuthState extends ChangeNotifier {
       if (linkToken != null) {
         try {
           _email = await _repo.signInWithLinkToken(linkToken);
+          _name = _repo.name;
           _status = AuthStatus.signedIn;
           notifyListeners();
           return;
         } on ApiException catch (error) {
           // a used or expired link is no reason to stop: maybe a session exists
           if (error.failure == ApiFailure.unreachable) rethrow;
+          _linkFailed = true;
         }
       }
       _email = await _repo.currentUser();
+      _name = _repo.name;
       _status = _email == null ? AuthStatus.signedOut : AuthStatus.signedIn;
     } on ApiException catch (error) {
       _restoreError = error;
@@ -80,6 +89,7 @@ class AuthState extends ChangeNotifier {
   /// Throws [ApiException].
   Future<void> requestLink(String email) async {
     await _repo.requestLink(email);
+    _linkFailed = false;
     await _storage.write(key: _kCodeEmail, value: email);
     await _storage.write(
       key: _kCodeSentAt,
@@ -116,6 +126,7 @@ class AuthState extends ChangeNotifier {
   /// Throws [ApiException]; a wrong code has the tag `InvalidLogin`.
   Future<void> signInWithCode(String email, String code) async {
     _email = await _repo.signInWithCode(email, code);
+    _name = _repo.name;
     await forgetPendingCode();
     _status = AuthStatus.signedIn;
     notifyListeners();
@@ -124,7 +135,14 @@ class AuthState extends ChangeNotifier {
   /// Throws [ApiException].
   Future<void> signInWithGoogle(GoogleCredential credential) async {
     _email = await _repo.signInWithGoogle(credential);
+    _linkFailed = false;
+    _name = _repo.name;
     _status = AuthStatus.signedIn;
+    notifyListeners();
+  }
+
+  void renamed(String? name) {
+    _name = name;
     notifyListeners();
   }
 
@@ -137,6 +155,7 @@ class AuthState extends ChangeNotifier {
     if (_status == AuthStatus.signedOut) return;
     _repo.forget();
     _email = null;
+    _name = null;
     _status = AuthStatus.signedOut;
     notifyListeners();
   }

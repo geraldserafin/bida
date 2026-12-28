@@ -4,6 +4,7 @@ import '../data/api_exception.dart';
 import '../l10n/app_localizations.dart';
 import '../models/models.dart';
 import 'api_errors.dart';
+import 'amounts.dart';
 import 'money_format.dart';
 
 /// Sends an expense and walks the user through the steps of F08 when the
@@ -21,7 +22,7 @@ Future<T?> sendWithSteps<T>(
   Future<T> Function(Decision? decision) send,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final messenger = ScaffoldMessenger.of(context);
+  final report = _reporter(context);
   Decision? decision;
   for (var step = 0; step < 4; step++) {
     try {
@@ -33,12 +34,15 @@ Future<T?> sendWithSteps<T>(
           final transfer = error.transferMinor ?? 0;
           final short = error.planShortMinor ?? 0;
           final balance = error.balanceMinor ?? 0;
+          final free = error.freeMinor ?? 0;
           // the balance holds the expense: the plans may then exceed it
           final raiseOnly = balance >= amountMinor;
           final choice = await _choose(
             context,
             title: l10n.stepPlanTooSmallTitle,
-            body: l10n.stepPlanTooSmallBody(formatMinor(short)),
+            body: free > 0
+                ? l10n.stepPlanPartlyBody(formatMinor(short), formatMinor(free))
+                : l10n.stepPlanTooSmallBody(formatMinor(short)),
             options: [
               if (transfer > 0)
                 (l10n.stepBringAndRaise(formatMinor(transfer)), 'bring'),
@@ -72,9 +76,7 @@ Future<T?> sendWithSteps<T>(
           if (!ok || decision == null) return null;
           decision = decision.copyWith(allowNegativeWallet: true);
         default:
-          messenger.showSnackBar(
-            SnackBar(content: Text(moneyErrorMessage(l10n, error))),
-          );
+          report(moneyErrorMessage(l10n, error));
           return null;
       }
     }
@@ -91,16 +93,14 @@ Future<bool> sendWithCorrection(
   Future<void> Function(Correction? correction) send,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final messenger = ScaffoldMessenger.of(context);
+  final report = _reporter(context);
   try {
     await send(null);
     return true;
   } on ApiException catch (error) {
     if (!context.mounted) return false;
     if (error.tag != 'WalletWouldGoNegative') {
-      messenger.showSnackBar(
-        SnackBar(content: Text(moneyErrorMessage(l10n, error))),
-      );
+      report(moneyErrorMessage(l10n, error));
       return false;
     }
     final choice = await _choose(
@@ -130,17 +130,38 @@ Future<bool> attemptMoney(
   BuildContext context,
   Future<void> Function() action,
 ) async {
-  final messenger = ScaffoldMessenger.of(context);
+  final report = _reporter(context);
   final l10n = AppLocalizations.of(context);
   try {
     await action();
     return true;
   } on ApiException catch (error) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(moneyErrorMessage(l10n, error))),
-    );
+    report(moneyErrorMessage(l10n, error));
     return false;
   }
+}
+
+void Function(String message) _reporter(BuildContext context) {
+  if (ModalRoute.of(context) is! PopupRoute) {
+    final messenger = ScaffoldMessenger.of(context);
+    return (message) =>
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+  return (message) {
+    if (!context.mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(message),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(MaterialLocalizations.of(ctx).okButtonLabel),
+          ),
+        ],
+      ),
+    );
+  };
 }
 
 /// What a refusal of the money rules means, in words; the generic message
@@ -165,6 +186,7 @@ String moneyErrorMessage(AppLocalizations l10n, ApiException error) =>
       'InvalidPeriodEnd' => l10n.errInvalidPeriodEnd,
       'CannotUndo' => l10n.errCannotUndo,
       'ConfirmationMismatch' => l10n.errConfirmationMismatch,
+      'Forbidden' => l10n.errForbidden,
       'NegativeShare' => l10n.errNegativeShare(
         error.negativeShares
             .map(
@@ -252,47 +274,51 @@ Future<int?> askAmount(
         : (initialMinor / 100).toStringAsFixed(2).replaceAll('.', ','),
   );
   final l10n = AppLocalizations.of(context);
+  String? error;
   final result = await showDialog<int>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (message != null) ...[Text(message), const SizedBox(height: 12)],
-          TextField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              suffixText: 'zł',
-              labelText: l10n.amount,
-              hintText: '0',
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (message != null) ...[Text(message), const SizedBox(height: 12)],
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                suffixText: 'zł',
+                labelText: l10n.amount,
+                hintText: '0',
+                errorText: error,
+                errorMaxLines: 3,
+              ),
             ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              final problem = amountProblem(l10n, controller.text);
+              if (problem != null) {
+                setState(() => error = problem);
+                return;
+              }
+              Navigator.of(ctx).pop(parseMinor(controller.text));
+            },
+            child: Text(action ?? l10n.save),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: () {
-            final text = controller.text.trim();
-            // an empty field is zero (no plan)
-            final value = text.isEmpty
-                ? 0.0
-                : double.tryParse(
-                    text.replaceAll(',', '.').replaceAll(' ', ''),
-                  );
-            if (value == null || value < 0) return;
-            Navigator.of(ctx).pop((value * 100).round());
-          },
-          child: Text(action ?? l10n.save),
-        ),
-      ],
     ),
   );
   controller.dispose();

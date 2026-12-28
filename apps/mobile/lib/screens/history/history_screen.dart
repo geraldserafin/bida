@@ -17,6 +17,7 @@ import '../../widgets/transaction_row.dart';
 import '../add_expense/add_expense_screen.dart';
 
 final _time = DateFormat('HH:mm');
+final _day = DateFormat('d.MM');
 
 /// The filters of the history; null is "any".
 @immutable
@@ -54,6 +55,16 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   bool _wholeHistory = false;
   HistoryFilters _filters = const HistoryFilters();
+  String? _householdId;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final id = context.watch<BudgetState>().household?.id;
+    if (id == _householdId) return;
+    _householdId = id;
+    _filters = const HistoryFilters();
+  }
 
   Future<void> _chooseFilters() async {
     final chosen = await showModalBottomSheet<HistoryFilters>(
@@ -71,7 +82,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final state = context.watch<BudgetState>();
     final household = state.household;
     if (household == null) return const SizedBox.shrink();
-    final period = state.period;
+    final period = household.current;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -81,11 +92,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
             household.id,
             _wholeHistory,
             _filters,
-            period?.id,
+            period.id,
           ),
           load: () => state.repository.expenses(
             householdId: household.id,
-            periodId: _wholeHistory ? null : period?.id,
+            periodId: _wholeHistory ? null : period.id,
             envelopeId: _filters.envelopeId,
             authorId: _filters.authorId,
             forWhom: _filters.forWhom,
@@ -114,7 +125,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             style: Theme.of(context).textTheme.headlineSmall,
                           ),
                           Text(
-                            l10n.expensesCount(expenses.length),
+                            [
+                              if (!_wholeHistory)
+                                '${_day.format(period.startsOn)} – ${_day.format(period.endsOn)}',
+                              l10n.expensesCount(expenses.length),
+                            ].join(' · '),
                             style: TextStyle(color: c.textMuted, fontSize: 13),
                           ),
                         ],
@@ -152,7 +167,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 24),
                     child: Text(
-                      l10n.noExpensesForFilters,
+                      _filters.count > 0
+                          ? l10n.noExpensesForFilters
+                          : _wholeHistory
+                          ? l10n.noExpensesYet
+                          : l10n.noExpensesInPeriod,
                       textAlign: TextAlign.center,
                       style: TextStyle(color: c.textMuted),
                     ),
