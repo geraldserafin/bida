@@ -54,7 +54,16 @@ export const nameOf = (user: {
 export const money = (minor: number) => {
   const sign = minor < 0 ? "−" : "";
   const abs = Math.abs(minor);
-  return `${sign}${Math.floor(abs / 100)},${String(abs % 100).padStart(2, "0")} zł`;
+  const whole = String(Math.floor(abs / 100)).replace(
+    /\B(?=(\d{3})+$)/g,
+    "\u00a0",
+  );
+  return `${sign}${whole},${String(abs % 100).padStart(2, "0")} zł`;
+};
+
+export const dayLabel = (day: Day) => {
+  const [year, month, date] = day.split("-");
+  return `${Number(date)}.${month}.${year}`;
 };
 
 export const cycleOf = (h: HouseholdRow): Cycle => {
@@ -225,11 +234,7 @@ export const refreshPlans = Effect.fn("ledger.refreshPlans")(function* (
     for (const envelopeId of envelopes) {
       const row = bank.plans.find((p) => p.envelopeId === envelopeId);
       const recurringMinor = parts.get(envelopeId) ?? 0;
-      let manualMinor = row?.manualMinor ?? 0;
-      const spent = spentFrom(bank.ledger, envelopeId);
-      if (manualMinor + recurringMinor < spent)
-        manualMinor = spent - recurringMinor;
-      if (manualMinor + recurringMinor < 0) manualMinor = -recurringMinor;
+      const manualMinor = Math.max(row?.manualMinor ?? 0, -recurringMinor);
       if (
         row === undefined ||
         row.manualMinor !== manualMinor ||
@@ -284,20 +289,6 @@ export const setPlanTotal = Effect.fn("ledger.setPlanTotal")(function* (
     );
 });
 
-const raisePlan = Effect.fn("ledger.raisePlan")(function* (
-  bank: Bank,
-  envelopeId: string,
-  byMinor: number,
-) {
-  const row = bank.plans.find((p) => p.envelopeId === envelopeId);
-  yield* store.upsertPlan({
-    periodId: bank.period.id,
-    envelopeId,
-    manualMinor: (row?.manualMinor ?? 0) + byMinor,
-    recurringMinor: row?.recurringMinor ?? 0,
-  });
-});
-
 // ---- periods -------------------------------------------------------------------------------
 
 /** A new open period after `copyFrom` (or the first one), with the manual plans copied. */
@@ -350,7 +341,7 @@ export const openNext = Effect.fn("ledger.openNext")(function* (
     actor,
     "period.next",
     period.id,
-    `Otwarto okres ${period.startsOn} – ${period.endsOn}`,
+    `Otwarto okres ${dayLabel(period.startsOn)} – ${dayLabel(period.endsOn)}`,
   );
   return period;
 });
@@ -381,13 +372,15 @@ export const closeDue = Effect.fn("ledger.closeDue")(function* (
     const bank = yield* bankOf(current);
     const carry = Math.max(balanceOf(bank.ledger), 0);
     yield* store.closePeriod(current.id, carry);
+    const members = yield* store.membersOf(h.id);
+    const only = members.length === 1 ? members[0] : undefined;
     if (carry > 0)
       yield* store.insertMove({
         id: crypto.randomUUID(),
         periodId: next.id,
         householdId: h.id,
-        userId: null,
-        userName: null,
+        userId: only?.userId ?? null,
+        userName: only === undefined ? null : nameOf(only),
         kind: "carry",
         amountMinor: carry,
       });
@@ -775,9 +768,9 @@ export const addExpense = Effect.fn("ledger.addExpense")(function* (
   if (member.frozenAt !== null) return yield* new MemberFrozen();
   const { current } = yield* openOf(h.id);
   yield* checkDate(h, current, input.spentAt);
-  yield* activeEnvelope(h, input.envelopeId);
+  const envelope = yield* activeEnvelope(h, input.envelopeId);
   const forWhom = yield* forWhomOf(h, input);
-  let bank = yield* bankOf(current);
+  const bank = yield* bankOf(current);
   const request = {
     envelopeId: input.envelopeId,
     amountMinor: input.amountMinor,
@@ -788,13 +781,10 @@ export const addExpense = Effect.fn("ledger.addExpense")(function* (
     request,
     decision,
   );
-  if (transferMinor > 0) {
+  if (transferMinor > 0)
     yield* transferIn(h, current, actor, transferMinor, {
       allowNegative: decision?.allowNegativeWallet === true,
     });
-    bank = yield* bankOf(current);
-  }
-  if (raiseMinor > 0) yield* raisePlan(bank, input.envelopeId, raiseMinor);
   const row: store.NewExpense = {
     id: options.id ?? crypto.randomUUID(),
     periodId: current.id,
@@ -820,7 +810,7 @@ export const addExpense = Effect.fn("ledger.addExpense")(function* (
       actor,
       "expense.create",
       saved.id,
-      `Wydatek ${money(saved.amountMinor)}${saved.title === null ? "" : ` „${saved.title}”`}`,
+      `Wydatek ${money(saved.amountMinor)} · ${labelOf(envelope.name, saved.title)}`,
       null,
       { id: saved.id },
     );
@@ -831,6 +821,12 @@ export const addExpense = Effect.fn("ledger.addExpense")(function* (
     plansExceedBalance: yield* plansExceed(current),
   };
 });
+
+const labelOf = (envelopeName: string, title: string | null) =>
+  title === null ? envelopeName : `${envelopeName} „${title}”`;
+
+const envelopeNameOf = (id: string) =>
+  Effect.map(store.envelopeById(id), (e) => e?.name ?? "");
 
 /** The fields of an expense an undo can put back. */
 export const expenseInputOf = (x: ExpenseRow): ExpenseInput => ({
@@ -898,7 +894,7 @@ export const updateExpense = Effect.fn("ledger.updateExpense")(function* (
   if (input.envelopeId !== expense.envelopeId)
     yield* activeEnvelope(h, input.envelopeId);
   const forWhom = yield* forWhomOf(h, input);
-  let bank = yield* bankOf(period);
+  const bank = yield* bankOf(period);
   const request = {
     envelopeId: input.envelopeId,
     amountMinor: input.amountMinor,
@@ -910,13 +906,10 @@ export const updateExpense = Effect.fn("ledger.updateExpense")(function* (
     request,
     decision,
   );
-  if (transferMinor > 0) {
+  if (transferMinor > 0)
     yield* transferIn(h, period, actor, transferMinor, {
       allowNegative: decision?.allowNegativeWallet === true,
     });
-    bank = yield* bankOf(period);
-  }
-  if (raiseMinor > 0) yield* raisePlan(bank, input.envelopeId, raiseMinor);
   const confirmed =
     options.confirmEstimate === true ||
     input.amountMinor !== expense.amountMinor;
@@ -940,7 +933,7 @@ export const updateExpense = Effect.fn("ledger.updateExpense")(function* (
       actor,
       "expense.update",
       saved.id,
-      `Zmiana wydatku: ${money(expense.amountMinor)} → ${money(saved.amountMinor)}`,
+      `Zmiana wydatku: ${money(expense.amountMinor)} → ${money(saved.amountMinor)} · ${labelOf(yield* envelopeNameOf(saved.envelopeId), saved.title)}`,
       { ...expenseInputOf(expense), spentAt: expense.spentAt.toISOString() },
       { ...expenseInputOf(saved), spentAt: saved.spentAt.toISOString() },
     );
@@ -972,7 +965,7 @@ export const deleteExpense = Effect.fn("ledger.deleteExpense")(function* (
       actor,
       "expense.delete",
       expense.id,
-      `Usunięto wydatek ${money(expense.amountMinor)}${expense.title === null ? "" : ` „${expense.title}”`}`,
+      `Usunięto wydatek ${money(expense.amountMinor)} · ${labelOf(yield* envelopeNameOf(expense.envelopeId), expense.title)}`,
       {
         ...expenseInputOf(expense),
         spentAt: expense.spentAt.toISOString(),

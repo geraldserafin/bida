@@ -16,6 +16,7 @@ import {
   userOf,
   walletEntryJson,
   walletKey,
+  walletToday,
   withdrawOut,
 } from "../ledger/ledger.module.ts";
 import { engine } from "../recurring/recurring.module.ts";
@@ -121,6 +122,11 @@ const correctDown = Effect.fn("wallet.correctDown")(function* (
     });
 });
 
+const countedMinor = (income: {
+  readonly onDate: string;
+  readonly amountMinor: number;
+}) => (income.onDate <= walletToday() ? income.amountMinor : 0);
+
 const saved = Effect.fn("wallet.saved")(function* (id: string) {
   const entry = yield* store.walletEntryById(id);
   if (entry === undefined) return yield* Effect.die("income vanished");
@@ -149,7 +155,7 @@ export const updateIncome = Effect.fn("wallet.updateIncome")(function* (
       const entry = yield* incomeFor(userId, id);
       yield* correctDown(
         userId,
-        entry.amountMinor - input.amountMinor,
+        countedMinor(entry) - countedMinor(input),
         input.correction,
       );
       yield* store.updateIncome(id, {
@@ -205,7 +211,7 @@ export const removeIncome = Effect.fn("wallet.removeIncome")(function* (
     keys,
     Effect.gen(function* () {
       const entry: WalletEntryRow = yield* incomeFor(userId, id);
-      yield* correctDown(userId, entry.amountMinor, correction);
+      yield* correctDown(userId, countedMinor(entry), correction);
       yield* store.deleteWalletEntry(id);
       yield* store.resolveTodoOfRef(id, userId);
     }),

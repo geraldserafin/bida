@@ -55,11 +55,6 @@ export const balanceOf = (ledger: Ledger) =>
   carryOf(ledger) -
   spentOf(ledger);
 
-export const planOf = (ledger: Ledger, envelopeId: string) => {
-  const row = ledger.plans.find((p) => p.envelopeId === envelopeId);
-  return row === undefined ? 0 : row.manualMinor + row.recurringMinor;
-};
-
 export const spentFrom = (ledger: Ledger, envelopeId: string) =>
   sum(
     ledger.expenses
@@ -67,21 +62,27 @@ export const spentFrom = (ledger: Ledger, envelopeId: string) =>
       .map((e) => e.amountMinor),
   );
 
-/** What the plans still hold: per envelope its plan less what was spent, never below zero. */
-export const remainingPlansOf = (ledger: Ledger) => {
-  const envelopes = new Set([
-    ...ledger.plans.map((p) => p.envelopeId),
-    ...ledger.expenses.map((e) => e.envelopeId),
-  ]);
-  return sum(
-    [...envelopes].map((id) =>
-      Math.max(planOf(ledger, id) - spentFrom(ledger, id), 0),
-    ),
-  );
+export const planOf = (ledger: Ledger, envelopeId: string) => {
+  const row = ledger.plans.find((p) => p.envelopeId === envelopeId);
+  const planned = row === undefined ? 0 : row.manualMinor + row.recurringMinor;
+  return Math.max(planned, spentFrom(ledger, envelopeId));
 };
 
+const envelopesOf = (ledger: Ledger) => [
+  ...new Set([
+    ...ledger.plans.map((p) => p.envelopeId),
+    ...ledger.expenses.map((e) => e.envelopeId),
+  ]),
+];
+
+/** What the plans still hold: per envelope its plan less what was spent, never below zero. */
+export const remainingPlansOf = (ledger: Ledger) =>
+  sum(
+    envelopesOf(ledger).map((id) => planOf(ledger, id) - spentFrom(ledger, id)),
+  );
+
 export const plansTotalOf = (ledger: Ledger) =>
-  sum(ledger.plans.map((p) => p.manualMinor + p.recurringMinor));
+  sum(envelopesOf(ledger).map((id) => planOf(ledger, id)));
 
 /** Wolne pieniądze = saldo − pozostała część planów. Negative: the plans exceed the balance. */
 export const freeOf = (ledger: Ledger) =>
@@ -113,10 +114,16 @@ export interface Shares {
  * the order they were spent; the rest comes out of the share of the author.
  */
 export const sharesOf = (ledger: Ledger): Shares => {
-  const nobodyMinor = carryOf(ledger) + ofKind(ledger, "forfeit");
+  const nobodyMinor =
+    sum(
+      ledger.moves
+        .filter((m) => m.kind === "carry" && m.userId === null)
+        .map((m) => m.amountMinor),
+    ) + ofKind(ledger, "forfeit");
   const people = new Map<
     string | null,
     {
+      carried: number;
       transfers: number;
       withdrawals: number;
       forfeited: number;
@@ -128,6 +135,7 @@ export const sharesOf = (ledger: Ledger): Shares => {
     let found = people.get(userId);
     if (found === undefined) {
       found = {
+        carried: 0,
         transfers: 0,
         withdrawals: 0,
         forfeited: 0,
@@ -139,8 +147,9 @@ export const sharesOf = (ledger: Ledger): Shares => {
     return found;
   };
   for (const move of ledger.moves) {
-    if (move.kind === "carry") continue;
+    if (move.kind === "carry" && move.userId === null) continue;
     const person = of(move.userId);
+    if (move.kind === "carry") person.carried += move.amountMinor;
     if (move.kind === "transfer") person.transfers += move.amountMinor;
     if (move.kind === "withdrawal") person.withdrawals += move.amountMinor;
     if (move.kind === "forfeit") person.forfeited += move.amountMinor;
@@ -170,7 +179,11 @@ export const sharesOf = (ledger: Ledger): Shares => {
       spentMinor: p.spent,
       fromNobodyMinor: p.fromNobody,
       shareMinor:
-        p.transfers - p.withdrawals - p.forfeited - (p.spent - p.fromNobody),
+        p.carried +
+        p.transfers -
+        p.withdrawals -
+        p.forfeited -
+        (p.spent - p.fromNobody),
     })),
   };
 };
@@ -219,7 +232,15 @@ export type Fit =
 const without = (ledger: Ledger, id: string | undefined): Ledger =>
   id === undefined
     ? ledger
-    : { ...ledger, expenses: ledger.expenses.filter((e) => e.id !== id) };
+    : {
+        ...ledger,
+        expenses: ledger.expenses.filter((e) => e.id !== id),
+        plans: envelopesOf(ledger).map((envelopeId) => ({
+          envelopeId,
+          manualMinor: planOf(ledger, envelopeId),
+          recurringMinor: 0,
+        })),
+      };
 
 export const fitOf = (ledger: Ledger, request: ExpenseRequest): Fit => {
   const rest = without(ledger, request.replacingId);

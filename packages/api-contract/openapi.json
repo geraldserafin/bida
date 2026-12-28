@@ -5231,6 +5231,16 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "nextOn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5249,7 +5259,8 @@
           "startsOn",
           "target",
           "incomeRuleId",
-          "active"
+          "active",
+          "nextOn"
         ],
         "additionalProperties": false
       },

@@ -13,7 +13,6 @@ import type {
   UserRow,
 } from "../ledger/ledger.module.ts";
 import {
-  bankOf,
   envelopeJson,
   householdFor,
   householdKey,
@@ -24,7 +23,6 @@ import {
   periodSummary,
   refreshPlans,
   setPlanTotal,
-  spentFrom,
   store,
 } from "../ledger/ledger.module.ts";
 
@@ -207,13 +205,13 @@ export const archive = Effect.fn("envelopes.archive")(function* (
       if (archived) {
         yield* lastActive(household, envelope);
         for (const period of yield* store.openPeriodsOf(household.id)) {
-          const bank = yield* bankOf(period);
-          const row = bank.plans.find((p) => p.envelopeId === envelopeId);
+          const row = (yield* store.plansOf(period.id)).find(
+            (p) => p.envelopeId === envelopeId,
+          );
           if (row === undefined) continue;
-          const spent = spentFrom(bank.ledger, envelopeId);
           yield* store.upsertPlan({
             ...row,
-            manualMinor: spent - row.recurringMinor,
+            manualMinor: -row.recurringMinor,
           });
         }
       }

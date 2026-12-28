@@ -128,7 +128,7 @@ export const walletEntryJson = (w: WalletEntryRow): WalletEntry => ({
   createdAt: utc(w.createdAt),
 });
 
-export const ruleJson = (r: RuleRow): RecurringRule => ({
+export const ruleJson = (r: RuleRow): Omit<RecurringRule, "nextOn"> => ({
   id: r.id,
   kind: r.kind,
   userId: user(r.userId),

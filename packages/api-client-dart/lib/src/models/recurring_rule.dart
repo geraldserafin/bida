@@ -29,6 +29,7 @@ class RecurringRule {
     required this.target,
     required this.incomeRuleId,
     required this.active,
+    required this.nextOn,
   });
 
   factory RecurringRule.fromJson(Map<String, Object?> json) =>
@@ -57,6 +58,8 @@ class RecurringRule {
   @JsonKey(includeIfNull: true)
   final String? incomeRuleId;
   final bool active;
+  @JsonKey(includeIfNull: true)
+  final String? nextOn;
 
   Map<String, Object?> toJson() => _$RecurringRuleToJson(this);
 }

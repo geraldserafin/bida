@@ -18,6 +18,7 @@ import {
   createPeriod,
   cycleOf,
   DEFAULT_TIME_ZONE,
+  dayLabel,
   firstPeriod,
   householdFor,
   householdJson,
@@ -173,20 +174,26 @@ export const removeHousehold = (h: HouseholdRow) =>
     const negative = yield* negativeShares(h);
     if (negative.length > 0) return yield* negativeShareError(negative);
     const today = todayIn(h.timeZone);
+    const members = yield* store.membersOf(h.id);
+    const only = members.length === 1 ? members[0] : undefined;
+    const giveBack = (userId: string, amountMinor: number) =>
+      store.insertWalletEntry({
+        id: crypto.randomUUID(),
+        userId,
+        kind: "return",
+        amountMinor,
+        onDate: today,
+        householdId: h.id,
+        householdName: h.name,
+      });
     for (const period of yield* store.openPeriodsOf(h.id)) {
-      const bank = yield* bankOf(period);
-      for (const share of sharesOf(bank.ledger).people) {
+      const shares = sharesOf((yield* bankOf(period)).ledger);
+      for (const share of shares.people) {
         if (share.userId === null || share.shareMinor <= 0) continue;
-        yield* store.insertWalletEntry({
-          id: crypto.randomUUID(),
-          userId: share.userId,
-          kind: "return",
-          amountMinor: share.shareMinor,
-          onDate: today,
-          householdId: h.id,
-          householdName: h.name,
-        });
+        yield* giveBack(share.userId, share.shareMinor);
       }
+      if (only !== undefined && shares.nobodyLeftMinor > 0)
+        yield* giveBack(only.userId, shares.nobodyLeftMinor);
     }
     yield* store.deleteHousehold(h.id);
   });
@@ -317,7 +324,7 @@ export const setEnd = Effect.fn("households.setEnd")(function* (
         user,
         "period.end",
         current.id,
-        `Koniec okresu: ${current.endsOn} → ${endsOn}`,
+        `Koniec okresu: ${dayLabel(current.endsOn)} → ${dayLabel(endsOn)}`,
         { endsOn: current.endsOn },
         { endsOn },
       );

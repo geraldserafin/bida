@@ -9,23 +9,21 @@ import {
   addDays,
   addExpense,
   type Day,
-  DEFAULT_TIME_ZONE,
   householdKey,
   instantOn,
+  minDay,
   openNext,
   openOf,
   ruleDays,
   store,
   todayIn,
   transferIn,
+  walletToday,
 } from "../ledger/ledger.module.ts";
 
 // Steps 3-5 of the app start: what the recurring rules owe, once each. An
 // occurrence is recorded before anything is made for it, so running again
 // (or two devices at once) never makes it twice.
-
-/** Wallet incomes have no household; their days are counted in Warsaw. */
-export const walletToday = () => todayIn(DEFAULT_TIME_ZONE);
 
 const pending = Effect.fn("engine.pending")(function* (
   rule: RuleRow,
@@ -52,7 +50,7 @@ export const addRuleIncome = Effect.fn("engine.addRuleIncome")(function* (
     userId: rule.userId,
     kind: "income",
     amountMinor,
-    onDate: day,
+    onDate: minDay(day, walletToday()),
     note: rule.name,
     estimated,
     ruleId: rule.id,
