@@ -818,12 +818,6 @@ abstract class AppLocalizations {
   /// **'{weeks, plural, =1{every week} other{every {weeks} weeks}}'**
   String cycleEveryWeeks(int weeks);
 
-  /// No description provided for @cycleFromDay.
-  ///
-  /// In en, this message translates to:
-  /// **'from {day}'**
-  String cycleFromDay(String day);
-
   /// No description provided for @cycleManual.
   ///
   /// In en, this message translates to:
@@ -2485,6 +2479,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'E.g. rent or a subscription. It is taken from its envelope on its own.'**
   String get rulesExpensesHint;
+
+  /// No description provided for @ruleStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get ruleStart;
 }
 
 class _AppLocalizationsDelegate

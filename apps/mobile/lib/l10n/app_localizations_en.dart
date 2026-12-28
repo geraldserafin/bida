@@ -410,11 +410,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String cycleFromDay(String day) {
-    return 'from $day';
-  }
-
-  @override
   String get cycleManual => 'Manual';
 
   @override
@@ -1441,4 +1436,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get rulesExpensesHint =>
       'E.g. rent or a subscription. It is taken from its envelope on its own.';
+
+  @override
+  String get ruleStart => 'Start';
 }

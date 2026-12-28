@@ -479,6 +479,16 @@ void main() {
         () => tester.tap(find.textContaining('Np. wypłata')),
       );
       expect(find.textContaining('Szacowany: wejdzie'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Co N tygodni'));
+      await tester.tap(find.text('Co N tygodni'));
+      await tester.pumpAndSettle();
+      expect(find.text('Początek'), findsOneWidget);
+      await tester.ensureVisible(find.byIcon(Icons.calendar_today_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.calendar_today_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsOneWidget);
     },
   );
 

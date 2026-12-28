@@ -190,14 +190,6 @@
       }
     }
   },
-  "cycleFromDay": "from {day}",
-  "@cycleFromDay": {
-    "placeholders": {
-      "day": {
-        "type": "String"
-      }
-    }
-  },
   "cycleManual": "Manual",
   "cycleManualHint": "You set the end; a new period lasts as long as the one before.",
   "cycleMonthly": "Monthly",
@@ -1016,5 +1008,6 @@
   "recurringEmptyIntro": "Set up what repeats once, and the app adds it on its day. Choose where to start.",
   "rulesIncomesHint": "E.g. a salary on the 10th. It lands in the wallet on its own.",
   "rulesTransfersHint": "E.g. a fixed amount every month from the wallet for shared spending.",
-  "rulesExpensesHint": "E.g. rent or a subscription. It is taken from its envelope on its own."
+  "rulesExpensesHint": "E.g. rent or a subscription. It is taken from its envelope on its own.",
+  "ruleStart": "Start"
 }

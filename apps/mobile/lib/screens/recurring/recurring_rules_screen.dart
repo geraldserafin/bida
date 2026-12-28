@@ -10,6 +10,7 @@ import '../../util/amounts.dart';
 import '../../util/money_format.dart';
 import '../../util/money_steps.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/date_field.dart';
 import '../../widgets/fab_bar.dart';
 import '../../widgets/labeled_field.dart';
 import '../../widgets/pill_chip.dart';
@@ -585,38 +586,28 @@ class _RuleSheetState extends State<_RuleSheet> {
                 ],
                 onChanged: (d) => setState(() => _day = d ?? 1),
               )
-            else
-              Row(
-                children: [
-                  DropdownButton<int>(
-                    value: _weeks,
-                    items: [
-                      for (var w = 1; w <= 8; w++)
-                        DropdownMenuItem(
-                          value: w,
-                          child: Text(l10n.cycleEveryWeeks(w)),
-                        ),
-                    ],
-                    onChanged: (w) => setState(() => _weeks = w ?? 1),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _anchor,
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime(2100),
-                      );
-                      if (picked != null) setState(() => _anchor = picked);
-                    },
-                    child: Text(
-                      l10n.cycleFromDay(
-                        DateFormat('d.MM.yyyy').format(_anchor),
-                      ),
+            else ...[
+              DropdownButton<int>(
+                value: _weeks,
+                items: [
+                  for (var w = 1; w <= 8; w++)
+                    DropdownMenuItem(
+                      value: w,
+                      child: Text(l10n.cycleEveryWeeks(w)),
                     ),
-                  ),
                 ],
+                onChanged: (w) => setState(() => _weeks = w ?? 1),
               ),
+              const SizedBox(height: 12),
+              DateField(
+                label: l10n.ruleStart,
+                value: _anchor,
+                firstDate: DateTime(2000),
+                lastDate: DateTime(2100),
+                onChanged: (day) => setState(() => _anchor = day),
+              ),
+              const SizedBox(height: 12),
+            ],
           ],
           if (_kind != RuleKind.transfer)
             Row(
