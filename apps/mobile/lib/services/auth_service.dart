@@ -13,6 +13,8 @@ class AuthService {
   static const _kHash = 'pin_hash';
   static const _kSalt = 'pin_salt';
   static const _kBiometric = 'biometric_enabled';
+  static const _kLength = 'pin_length';
+  static const pinLength = 6;
   static const _iterations = 120000;
 
   final FlutterSecureStorage _storage;
@@ -35,7 +37,11 @@ class AuthService {
     );
     await _storage.write(key: _kSalt, value: base64Encode(salt));
     await _storage.write(key: _kHash, value: base64Encode(hash));
+    await _storage.write(key: _kLength, value: '${pin.length}');
   }
+
+  Future<int?> storedPinLength() async =>
+      int.tryParse(await _storage.read(key: _kLength) ?? '');
 
   Future<bool> verifyPin(String pin) async {
     final saltB64 = await _storage.read(key: _kSalt);
@@ -55,6 +61,7 @@ class AuthService {
     await _storage.delete(key: _kHash);
     await _storage.delete(key: _kSalt);
     await _storage.delete(key: _kBiometric);
+    await _storage.delete(key: _kLength);
   }
 
   // ---- biometrics -----------------------------------------------------------

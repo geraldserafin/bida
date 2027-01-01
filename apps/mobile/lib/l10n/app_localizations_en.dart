@@ -90,7 +90,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get confirmPin => 'Confirm PIN';
 
   @override
-  String get pinTooShort => 'PIN must be at least 6 digits';
+  String get pinTooShort => 'The PIN has 6 digits';
 
   @override
   String get pinsDontMatch => 'PINs don\'t match';
@@ -102,7 +102,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unlock => 'Unlock';
 
   @override
-  String get unlockTitle => 'Enter your PIN';
+  String get unlockTitle => 'Enter the PIN';
 
   @override
   String get useBiometrics => 'Use biometrics';
@@ -244,10 +244,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loginSubtitle =>
-      'Sign in with your e-mail – we\'ll send you a code. No password.';
+      'We will e-mail you a code. No password to remember.';
 
   @override
-  String get codeFieldLabel => 'Code from the e-mail (6 digits)';
+  String get codeFieldLabel => 'Code from the e-mail';
 
   @override
   String get codeValidity =>
@@ -342,7 +342,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get closedNothingCarried => 'Nothing went on this time.';
 
   @override
-  String get closedOk => 'Great';
+  String get closedOk => 'Next';
 
   @override
   String get closedPeriod => 'Closed';
@@ -624,7 +624,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get householdTab => 'Household';
+  String get householdTab => 'Envelopes';
 
   @override
   String get invitationPending => 'Waiting for an answer';
@@ -688,7 +688,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noExpensesForFilters => 'No expenses for the chosen filters';
 
   @override
-  String get noExpensesInPeriod => 'No expenses in this period.';
+  String get noExpensesInPeriod => 'No expenses in this period';
 
   @override
   String get nobodysMoney => 'Nobody\'s money';
@@ -1439,4 +1439,273 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ruleStart => 'Start';
+
+  @override
+  String get loading => 'Loading…';
+
+  @override
+  String get moreActions => 'More actions';
+
+  @override
+  String get offlineTitle => 'No connection';
+
+  @override
+  String get offlineBody => 'Check the internet and try again.';
+
+  @override
+  String overBy(String amount) {
+    return 'Over by $amount';
+  }
+
+  @override
+  String get planUsedUp => 'Used up';
+
+  @override
+  String get noPlanYet => 'No plan';
+
+  @override
+  String spentOfPlan(String spent, String plan) {
+    return '$spent of $plan';
+  }
+
+  @override
+  String get amountTooMuch => 'The most you can enter is 9 999 999,99 zł.';
+
+  @override
+  String get amountUnreadable => 'This is not an amount.';
+
+  @override
+  String get keyComma => 'comma';
+
+  @override
+  String get keyBackspace => 'delete';
+
+  @override
+  String get addHint => 'Press and hold to choose the type';
+
+  @override
+  String get addWhat => 'What to add';
+
+  @override
+  String get leftToSpend => 'Left to spend';
+
+  @override
+  String get overPlansBy => 'Over the plans by';
+
+  @override
+  String perDay(int days, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '≈ $amount a day for $days days',
+      one: '≈ $amount for the last day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String daysToEnd(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0 to the end of the period';
+  }
+
+  @override
+  String get details => 'Details';
+
+  @override
+  String get hideAmounts => 'Hide amounts';
+
+  @override
+  String get showAmounts => 'Show amounts';
+
+  @override
+  String expenseAdded(String amount) {
+    return 'Expense added · $amount';
+  }
+
+  @override
+  String get expenseDeleted => 'Expense deleted';
+
+  @override
+  String get expenseRestored => 'Expense restored';
+
+  @override
+  String get changesSaved => 'Changes saved';
+
+  @override
+  String get discardTitle => 'Discard the changes?';
+
+  @override
+  String get discardBody => 'What you entered will be lost.';
+
+  @override
+  String get discard => 'Discard';
+
+  @override
+  String get keepEditing => 'Keep editing';
+
+  @override
+  String get addDescription => 'Add a description';
+
+  @override
+  String get description => 'Description';
+
+  @override
+  String get time => 'Time';
+
+  @override
+  String get moreEnvelopes => 'More';
+
+  @override
+  String get vibrations => 'Vibrations';
+
+  @override
+  String get reduceMotion => 'Reduce motion';
+
+  @override
+  String get welcome => 'Welcome to';
+
+  @override
+  String get welcomeName => 'Bida';
+
+  @override
+  String get signUp => 'Sign up';
+
+  @override
+  String get loginTitle => 'Sign in';
+
+  @override
+  String get emailHint => 'e.g. anna@example.com';
+
+  @override
+  String get noAccountHint => 'No account? It is created on the first sign-in.';
+
+  @override
+  String get codeTitle => 'Enter the code';
+
+  @override
+  String resendIn(String time) {
+    return 'Send again ($time)';
+  }
+
+  @override
+  String get signingIn => 'Signing in…';
+
+  @override
+  String pinDigits(int count) {
+    return '$count digits entered';
+  }
+
+  @override
+  String get historyEmptyTitle => 'No expenses';
+
+  @override
+  String get historyEmptyBody =>
+      'Add the first expense and you will see where your money goes.';
+
+  @override
+  String get historyNoMatchTitle => 'No results';
+
+  @override
+  String get historyNoMatchBody => 'Change or clear the filters.';
+
+  @override
+  String get addExpense => 'Add an expense';
+
+  @override
+  String get walletEmptyTitle => 'No incomes';
+
+  @override
+  String get chooseColor => 'Colour';
+
+  @override
+  String get chooseIcon => 'Icon';
+
+  @override
+  String get setByYou => 'Set the plan';
+
+  @override
+  String get pinExactly => 'The PIN has 6 digits';
+
+  @override
+  String get signOutTitle => 'Sign out of this device?';
+
+  @override
+  String get deleteAccountTitle => 'Delete the account?';
+
+  @override
+  String get deleteHouseholdTitle => 'Delete the household?';
+
+  @override
+  String get deleteRuleTitle => 'Delete the rule?';
+
+  @override
+  String get deleteIncomeTitle => 'Delete the income?';
+
+  @override
+  String get deleteEnvelopeTitle => 'Delete the envelope?';
+
+  @override
+  String get removeMemberTitle => 'Remove from the household?';
+
+  @override
+  String get leaveTitle => 'Leave the household?';
+
+  @override
+  String get freezeTitle => 'Freeze the member?';
+
+  @override
+  String get changeRoleTitle => 'Change the role?';
+
+  @override
+  String get forgotPinTitle => 'Forgot the PIN?';
+
+  @override
+  String get applyEarlyTitle => 'Add it early?';
+
+  @override
+  String get emptyEnvelope => 'Choose';
+
+  @override
+  String get actionFailed => 'It did not work';
+
+  @override
+  String get householdsTitle => 'Households';
+
+  @override
+  String get manageShort => 'Manage';
+
+  @override
+  String get deposit => 'Deposit';
+
+  @override
+  String get piggyDetails => 'Piggy bank details';
+
+  @override
+  String get whatNext => 'More';
+
+  @override
+  String get noFilters => 'Clear filters';
+
+  @override
+  String ofPlan(String amount) {
+    return 'of $amount';
+  }
+
+  @override
+  String shareOfSpending(String percent) {
+    return '$percent% of all spending';
+  }
+
+  @override
+  String get forgotSignOutBody =>
+      'You will sign in again with a code from an e-mail.';
+
+  @override
+  String get ruleDay => 'Day';
 }

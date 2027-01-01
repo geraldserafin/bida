@@ -238,6 +238,19 @@ class BudgetState extends ChangeNotifier {
     return result;
   }
 
+  Future<void> toggleAmounts() async {
+    await settings.setHideAmounts(!settings.hideAmounts);
+    notifyListeners();
+  }
+
+  Future<void> restoreDeletedExpense(String householdId) async {
+    final entry = (await repository.log(
+      householdId,
+    )).where((e) => e.action == 'expense.delete' && e.canUndo).firstOrNull;
+    if (entry == null) return;
+    await change((repo) => repo.undo(entry.id));
+  }
+
   Future<Household> createHousehold({
     required String name,
     Cycle? cycle,

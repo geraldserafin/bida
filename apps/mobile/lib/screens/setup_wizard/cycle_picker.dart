@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/app_button.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/date_field.dart';
 import '../../widgets/pill_chip.dart';
+import '../../widgets/select_field.dart';
 
 /// "co miesiąc od 1.", "co 2 tygodnie", "ręcznie".
 String cycleLabel(AppLocalizations l10n, Cycle cycle) => switch (cycle.kind) {
@@ -19,11 +23,13 @@ class CycleEditor extends StatelessWidget {
     required this.cycle,
     required this.onChanged,
     this.weeksFrom,
+    this.onSheet = false,
   });
 
   final Cycle cycle;
   final DateTime? weeksFrom;
   final ValueChanged<Cycle> onChanged;
+  final bool onSheet;
 
   @override
   Widget build(BuildContext context) {
@@ -59,34 +65,31 @@ class CycleEditor extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (cycle.kind == CycleKind.monthly)
-          DropdownButton<int>(
+          SelectField<int>(
+            label: l10n.cycleStart,
             value: cycle.day ?? 1,
-            items: [
-              for (var d = 1; d <= 31; d++)
-                DropdownMenuItem(
-                  value: d,
-                  child: Text(l10n.cycleMonthlyFrom(d)),
-                ),
+            onSheet: onSheet,
+            options: [
+              for (var d = 1; d <= 31; d++) (d, l10n.cycleMonthlyFrom(d)),
             ],
-            onChanged: (d) => onChanged(Cycle.monthly(d ?? 1)),
+            onChanged: (d) => onChanged(Cycle.monthly(d)),
           ),
         if (cycle.kind == CycleKind.weeks) ...[
-          DropdownButton<int>(
+          SelectField<int>(
+            label: l10n.frequency,
             value: cycle.weeks ?? 1,
-            items: [
-              for (var w = 1; w <= 8; w++)
-                DropdownMenuItem(
-                  value: w,
-                  child: Text(l10n.cycleEveryWeeks(w)),
-                ),
+            onSheet: onSheet,
+            options: [
+              for (var w = 1; w <= 8; w++) (w, l10n.cycleEveryWeeks(w)),
             ],
             onChanged: (w) => onChanged(
               Cycle(kind: CycleKind.weeks, weeks: w, anchorOn: cycle.anchorOn),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           DateField(
             label: l10n.cycleStart,
+            onSheet: onSheet,
             value: cycle.anchorOn ?? DateTime.now(),
             firstDate: DateTime(2000),
             lastDate: DateTime(2100),
@@ -95,7 +98,13 @@ class CycleEditor extends StatelessWidget {
             ),
           ),
         ],
-        if (cycle.kind == CycleKind.manual) Text(l10n.cycleManualHint),
+        if (cycle.kind == CycleKind.manual)
+          Text(
+            l10n.cycleManualHint,
+            style: AppType.body2.copyWith(
+              color: AppColors.of(context).textSecondary,
+            ),
+          ),
       ],
     );
   }
@@ -108,24 +117,24 @@ Future<Cycle?> showCyclePicker(
 }) {
   var cycle = initial;
   final l10n = AppLocalizations.of(context);
-  return showDialog<Cycle>(
-    context: context,
+  return showAppSheet<Cycle>(
+    context,
+    title: l10n.cycle,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        title: Text(l10n.cycle),
-        content: CycleEditor(
-          cycle: cycle,
-          weeksFrom: weeksFrom,
-          onChanged: (c) => setState(() => cycle = c),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(l10n.cancel),
+      builder: (ctx, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CycleEditor(
+            cycle: cycle,
+            weeksFrom: weeksFrom,
+            onSheet: true,
+            onChanged: (c) => setState(() => cycle = c),
           ),
-          FilledButton(
+          const SizedBox(height: 24),
+          AppButton(
+            label: l10n.save,
+            raised: true,
             onPressed: () => Navigator.of(ctx).pop(cycle),
-            child: Text(l10n.save),
           ),
         ],
       ),

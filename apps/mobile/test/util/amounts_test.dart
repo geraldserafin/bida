@@ -8,7 +8,7 @@ void main() {
     expect(parseMinor('1 300,50'), 130050);
     expect(parseMinor('12,'), 1200);
     expect(parseMinor('.5'), 50);
-    expect(parseMinor(formatPlain(1234.56)), 123456);
+    expect(parseMinor(formatExact(1234567).replaceAll('zł', '')), 1234567);
   });
 
   test('what is not an amount is not a zero', () {

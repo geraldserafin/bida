@@ -33,11 +33,11 @@
   "setPin": "Set PIN",
   "enterPin": "Enter PIN",
   "confirmPin": "Confirm PIN",
-  "pinTooShort": "PIN must be at least 6 digits",
+  "pinTooShort": "The PIN has 6 digits",
   "pinsDontMatch": "PINs don't match",
   "wrongPin": "Incorrect PIN",
   "unlock": "Unlock",
-  "unlockTitle": "Enter your PIN",
+  "unlockTitle": "Enter the PIN",
   "useBiometrics": "Use biometrics",
   "biometricReason": "Unlock Bida",
   "pinSaved": "PIN saved",
@@ -94,8 +94,8 @@
   "orSeparator": "or",
   "manageEnvelopes": "Manage envelopes",
   "loginHeadline": "Household budget,\ntogether or solo",
-  "loginSubtitle": "Sign in with your e-mail – we'll send you a code. No password.",
-  "codeFieldLabel": "Code from the e-mail (6 digits)",
+  "loginSubtitle": "We will e-mail you a code. No password to remember.",
+  "codeFieldLabel": "Code from the e-mail",
   "codeValidity": "The code is valid for 15 minutes. Didn't get it?",
   "resendShort": "Send again",
   "consent": "Bida stores your e-mail address, your name and your budget data so the app can work. Members of your households see your name or address and what you do in the household; only you see your wallet. You can delete your account and data in Settings.",
@@ -138,7 +138,7 @@
   "closedCarried": "Went on to the next period",
   "closedCarriedHint": "This money is now in the current period, shared by everybody.",
   "closedNothingCarried": "Nothing went on this time.",
-  "closedOk": "Great",
+  "closedOk": "Next",
   "closedPeriod": "Closed",
   "closedPutIn": "Put in",
   "closedSpent": "Spent",
@@ -318,7 +318,7 @@
       }
     }
   },
-  "householdTab": "Household",
+  "householdTab": "Envelopes",
   "invitationPending": "Waiting for an answer",
   "invitationTo": "Invitation to “{name}”",
   "@invitationTo": {
@@ -377,7 +377,7 @@
   "newHousehold": "New household",
   "nextPeriod": "Next",
   "noExpensesForFilters": "No expenses for the chosen filters",
-  "noExpensesInPeriod": "No expenses in this period.",
+  "noExpensesInPeriod": "No expenses in this period",
   "nobodysMoney": "Nobody's money",
   "openNextPeriod": "Open the next period",
   "periods": "Periods",
@@ -1009,5 +1009,153 @@
   "rulesIncomesHint": "E.g. a salary on the 10th. It lands in the wallet on its own.",
   "rulesTransfersHint": "E.g. a fixed amount every month from the wallet for shared spending.",
   "rulesExpensesHint": "E.g. rent or a subscription. It is taken from its envelope on its own.",
-  "ruleStart": "Start"
+  "ruleStart": "Start",
+  "loading": "Loading…",
+  "moreActions": "More actions",
+  "offlineTitle": "No connection",
+  "offlineBody": "Check the internet and try again.",
+  "overBy": "Over by {amount}",
+  "@overBy": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planUsedUp": "Used up",
+  "noPlanYet": "No plan",
+  "spentOfPlan": "{spent} of {plan}",
+  "@spentOfPlan": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "amountTooMuch": "The most you can enter is 9 999 999,99 zł.",
+  "amountUnreadable": "This is not an amount.",
+  "keyComma": "comma",
+  "keyBackspace": "delete",
+  "addHint": "Press and hold to choose the type",
+  "addWhat": "What to add",
+  "leftToSpend": "Left to spend",
+  "overPlansBy": "Over the plans by",
+  "perDay": "{days, plural, =1{≈ {amount} for the last day} other{≈ {amount} a day for {days} days}}",
+  "@perDay": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "daysToEnd": "{days, plural, =1{1 day} other{{days} days}} to the end of the period",
+  "@daysToEnd": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "details": "Details",
+  "hideAmounts": "Hide amounts",
+  "showAmounts": "Show amounts",
+  "expenseAdded": "Expense added · {amount}",
+  "@expenseAdded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseDeleted": "Expense deleted",
+  "expenseRestored": "Expense restored",
+  "changesSaved": "Changes saved",
+  "discardTitle": "Discard the changes?",
+  "discardBody": "What you entered will be lost.",
+  "discard": "Discard",
+  "keepEditing": "Keep editing",
+  "addDescription": "Add a description",
+  "description": "Description",
+  "time": "Time",
+  "moreEnvelopes": "More",
+  "vibrations": "Vibrations",
+  "reduceMotion": "Reduce motion",
+  "welcome": "Welcome to",
+  "welcomeName": "Bida",
+  "signUp": "Sign up",
+  "loginTitle": "Sign in",
+  "emailHint": "e.g. anna@example.com",
+  "noAccountHint": "No account? It is created on the first sign-in.",
+  "codeTitle": "Enter the code",
+  "resendIn": "Send again ({time})",
+  "@resendIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "signingIn": "Signing in…",
+  "pinDigits": "{count} digits entered",
+  "@pinDigits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyEmptyTitle": "No expenses",
+  "historyEmptyBody": "Add the first expense and you will see where your money goes.",
+  "historyNoMatchTitle": "No results",
+  "historyNoMatchBody": "Change or clear the filters.",
+  "addExpense": "Add an expense",
+  "walletEmptyTitle": "No incomes",
+  "chooseColor": "Colour",
+  "chooseIcon": "Icon",
+  "setByYou": "Set the plan",
+  "pinExactly": "The PIN has 6 digits",
+  "signOutTitle": "Sign out of this device?",
+  "deleteAccountTitle": "Delete the account?",
+  "deleteHouseholdTitle": "Delete the household?",
+  "deleteRuleTitle": "Delete the rule?",
+  "deleteIncomeTitle": "Delete the income?",
+  "deleteEnvelopeTitle": "Delete the envelope?",
+  "removeMemberTitle": "Remove from the household?",
+  "leaveTitle": "Leave the household?",
+  "freezeTitle": "Freeze the member?",
+  "changeRoleTitle": "Change the role?",
+  "forgotPinTitle": "Forgot the PIN?",
+  "applyEarlyTitle": "Add it early?",
+  "emptyEnvelope": "Choose",
+  "actionFailed": "It did not work",
+  "householdsTitle": "Households",
+  "manageShort": "Manage",
+  "deposit": "Deposit",
+  "piggyDetails": "Piggy bank details",
+  "whatNext": "More",
+  "noFilters": "Clear filters",
+  "ofPlan": "of {amount}",
+  "@ofPlan": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "shareOfSpending": "{percent}% of all spending",
+  "@shareOfSpending": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "forgotSignOutBody": "You will sign in again with a code from an e-mail.",
+  "ruleDay": "Day"
 }

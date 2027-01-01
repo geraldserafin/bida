@@ -257,7 +257,7 @@ abstract class AppLocalizations {
   /// No description provided for @pinTooShort.
   ///
   /// In en, this message translates to:
-  /// **'PIN must be at least 6 digits'**
+  /// **'The PIN has 6 digits'**
   String get pinTooShort;
 
   /// No description provided for @pinsDontMatch.
@@ -281,7 +281,7 @@ abstract class AppLocalizations {
   /// No description provided for @unlockTitle.
   ///
   /// In en, this message translates to:
-  /// **'Enter your PIN'**
+  /// **'Enter the PIN'**
   String get unlockTitle;
 
   /// No description provided for @useBiometrics.
@@ -539,13 +539,13 @@ abstract class AppLocalizations {
   /// No description provided for @loginSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Sign in with your e-mail – we\'ll send you a code. No password.'**
+  /// **'We will e-mail you a code. No password to remember.'**
   String get loginSubtitle;
 
   /// No description provided for @codeFieldLabel.
   ///
   /// In en, this message translates to:
-  /// **'Code from the e-mail (6 digits)'**
+  /// **'Code from the e-mail'**
   String get codeFieldLabel;
 
   /// No description provided for @codeValidity.
@@ -719,7 +719,7 @@ abstract class AppLocalizations {
   /// No description provided for @closedOk.
   ///
   /// In en, this message translates to:
-  /// **'Great'**
+  /// **'Next'**
   String get closedOk;
 
   /// No description provided for @closedPeriod.
@@ -1175,7 +1175,7 @@ abstract class AppLocalizations {
   /// No description provided for @householdTab.
   ///
   /// In en, this message translates to:
-  /// **'Household'**
+  /// **'Envelopes'**
   String get householdTab;
 
   /// No description provided for @invitationPending.
@@ -1277,7 +1277,7 @@ abstract class AppLocalizations {
   /// No description provided for @noExpensesInPeriod.
   ///
   /// In en, this message translates to:
-  /// **'No expenses in this period.'**
+  /// **'No expenses in this period'**
   String get noExpensesInPeriod;
 
   /// No description provided for @nobodysMoney.
@@ -2485,6 +2485,480 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start'**
   String get ruleStart;
+
+  /// No description provided for @loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get loading;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get moreActions;
+
+  /// No description provided for @offlineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection'**
+  String get offlineTitle;
+
+  /// No description provided for @offlineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the internet and try again.'**
+  String get offlineBody;
+
+  /// No description provided for @overBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Over by {amount}'**
+  String overBy(String amount);
+
+  /// No description provided for @planUsedUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Used up'**
+  String get planUsedUp;
+
+  /// No description provided for @noPlanYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No plan'**
+  String get noPlanYet;
+
+  /// No description provided for @spentOfPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'{spent} of {plan}'**
+  String spentOfPlan(String spent, String plan);
+
+  /// No description provided for @amountTooMuch.
+  ///
+  /// In en, this message translates to:
+  /// **'The most you can enter is 9 999 999,99 zł.'**
+  String get amountTooMuch;
+
+  /// No description provided for @amountUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not an amount.'**
+  String get amountUnreadable;
+
+  /// No description provided for @keyComma.
+  ///
+  /// In en, this message translates to:
+  /// **'comma'**
+  String get keyComma;
+
+  /// No description provided for @keyBackspace.
+  ///
+  /// In en, this message translates to:
+  /// **'delete'**
+  String get keyBackspace;
+
+  /// No description provided for @addHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold to choose the type'**
+  String get addHint;
+
+  /// No description provided for @addWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'What to add'**
+  String get addWhat;
+
+  /// No description provided for @leftToSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'Left to spend'**
+  String get leftToSpend;
+
+  /// No description provided for @overPlansBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Over the plans by'**
+  String get overPlansBy;
+
+  /// No description provided for @perDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{≈ {amount} for the last day} other{≈ {amount} a day for {days} days}}'**
+  String perDay(int days, String amount);
+
+  /// No description provided for @daysToEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day} other{{days} days}} to the end of the period'**
+  String daysToEnd(int days);
+
+  /// No description provided for @details.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get details;
+
+  /// No description provided for @hideAmounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide amounts'**
+  String get hideAmounts;
+
+  /// No description provided for @showAmounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Show amounts'**
+  String get showAmounts;
+
+  /// No description provided for @expenseAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense added · {amount}'**
+  String expenseAdded(String amount);
+
+  /// No description provided for @expenseDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense deleted'**
+  String get expenseDeleted;
+
+  /// No description provided for @expenseRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense restored'**
+  String get expenseRestored;
+
+  /// No description provided for @changesSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes saved'**
+  String get changesSaved;
+
+  /// No description provided for @discardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the changes?'**
+  String get discardTitle;
+
+  /// No description provided for @discardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What you entered will be lost.'**
+  String get discardBody;
+
+  /// No description provided for @discard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discard;
+
+  /// No description provided for @keepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get keepEditing;
+
+  /// No description provided for @addDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a description'**
+  String get addDescription;
+
+  /// No description provided for @description.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get description;
+
+  /// No description provided for @time.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get time;
+
+  /// No description provided for @moreEnvelopes.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get moreEnvelopes;
+
+  /// No description provided for @vibrations.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrations'**
+  String get vibrations;
+
+  /// No description provided for @reduceMotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce motion'**
+  String get reduceMotion;
+
+  /// No description provided for @welcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to'**
+  String get welcome;
+
+  /// No description provided for @welcomeName.
+  ///
+  /// In en, this message translates to:
+  /// **'Bida'**
+  String get welcomeName;
+
+  /// No description provided for @signUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign up'**
+  String get signUp;
+
+  /// No description provided for @loginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get loginTitle;
+
+  /// No description provided for @emailHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. anna@example.com'**
+  String get emailHint;
+
+  /// No description provided for @noAccountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No account? It is created on the first sign-in.'**
+  String get noAccountHint;
+
+  /// No description provided for @codeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code'**
+  String get codeTitle;
+
+  /// No description provided for @resendIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Send again ({time})'**
+  String resendIn(String time);
+
+  /// No description provided for @signingIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in…'**
+  String get signingIn;
+
+  /// No description provided for @pinDigits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} digits entered'**
+  String pinDigits(int count);
+
+  /// No description provided for @historyEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No expenses'**
+  String get historyEmptyTitle;
+
+  /// No description provided for @historyEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the first expense and you will see where your money goes.'**
+  String get historyEmptyBody;
+
+  /// No description provided for @historyNoMatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get historyNoMatchTitle;
+
+  /// No description provided for @historyNoMatchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Change or clear the filters.'**
+  String get historyNoMatchBody;
+
+  /// No description provided for @addExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an expense'**
+  String get addExpense;
+
+  /// No description provided for @walletEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No incomes'**
+  String get walletEmptyTitle;
+
+  /// No description provided for @chooseColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get chooseColor;
+
+  /// No description provided for @chooseIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get chooseIcon;
+
+  /// No description provided for @setByYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the plan'**
+  String get setByYou;
+
+  /// No description provided for @pinExactly.
+  ///
+  /// In en, this message translates to:
+  /// **'The PIN has 6 digits'**
+  String get pinExactly;
+
+  /// No description provided for @signOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out of this device?'**
+  String get signOutTitle;
+
+  /// No description provided for @deleteAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the account?'**
+  String get deleteAccountTitle;
+
+  /// No description provided for @deleteHouseholdTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the household?'**
+  String get deleteHouseholdTitle;
+
+  /// No description provided for @deleteRuleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the rule?'**
+  String get deleteRuleTitle;
+
+  /// No description provided for @deleteIncomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the income?'**
+  String get deleteIncomeTitle;
+
+  /// No description provided for @deleteEnvelopeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the envelope?'**
+  String get deleteEnvelopeTitle;
+
+  /// No description provided for @removeMemberTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from the household?'**
+  String get removeMemberTitle;
+
+  /// No description provided for @leaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the household?'**
+  String get leaveTitle;
+
+  /// No description provided for @freezeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze the member?'**
+  String get freezeTitle;
+
+  /// No description provided for @changeRoleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the role?'**
+  String get changeRoleTitle;
+
+  /// No description provided for @forgotPinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot the PIN?'**
+  String get forgotPinTitle;
+
+  /// No description provided for @applyEarlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add it early?'**
+  String get applyEarlyTitle;
+
+  /// No description provided for @emptyEnvelope.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get emptyEnvelope;
+
+  /// No description provided for @actionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'It did not work'**
+  String get actionFailed;
+
+  /// No description provided for @householdsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Households'**
+  String get householdsTitle;
+
+  /// No description provided for @manageShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get manageShort;
+
+  /// No description provided for @deposit.
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit'**
+  String get deposit;
+
+  /// No description provided for @piggyDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Piggy bank details'**
+  String get piggyDetails;
+
+  /// No description provided for @whatNext.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get whatNext;
+
+  /// No description provided for @noFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get noFilters;
+
+  /// No description provided for @ofPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'of {amount}'**
+  String ofPlan(String amount);
+
+  /// No description provided for @shareOfSpending.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of all spending'**
+  String shareOfSpending(String percent);
+
+  /// No description provided for @forgotSignOutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You will sign in again with a code from an e-mail.'**
+  String get forgotSignOutBody;
+
+  /// No description provided for @ruleDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get ruleDay;
 }
 
 class _AppLocalizationsDelegate

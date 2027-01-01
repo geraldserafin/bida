@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-/// The design's on/off switch ("Przełącznik"), 52×32, drawn from the two
-/// states exported from Figma.
+import '../theme/app_theme.dart';
+import '../util/haptics.dart';
+
 class ToggleSwitch extends StatelessWidget {
   const ToggleSwitch({
     super.key,
@@ -19,17 +19,74 @@ class ToggleSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final enabled = onChanged != null;
+    final duration = AppMotion.of(context, AppMotion.d150);
+    final thumb = value ? 24.0 : 16.0;
     return Semantics(
       toggled: value,
       label: semanticLabel,
-      enabled: onChanged != null,
+      enabled: enabled,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onChanged == null ? null : () => onChanged!(!value),
-        child: SvgPicture.asset(
-          value ? 'assets/icons/switch_on.svg' : 'assets/icons/switch_off.svg',
-          width: 52,
-          height: 32,
+        onTap: !enabled
+            ? null
+            : () {
+                Haptics.light();
+                onChanged!(!value);
+              },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: AnimatedContainer(
+            duration: duration,
+            curve: AppMotion.standard,
+            width: 52,
+            height: 32,
+            decoration: ShapeDecoration(
+              color: !enabled
+                  ? (value ? c.surface4 : c.surface2)
+                  : value
+                  ? c.primary
+                  : c.surface3,
+              shape: StadiumBorder(
+                side: value
+                    ? BorderSide.none
+                    : BorderSide(
+                        color: enabled ? c.borderStrong : c.borderDefault,
+                        width: 2,
+                      ),
+              ),
+            ),
+            child: AnimatedAlign(
+              duration: duration,
+              curve: AppMotion.standard,
+              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: value ? 4 : 8),
+                child: AnimatedContainer(
+                  duration: duration,
+                  curve: AppMotion.standard,
+                  width: thumb,
+                  height: thumb,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: !enabled
+                        ? c.textDisabled
+                        : value
+                        ? c.onPrimary
+                        : c.textSecondary,
+                  ),
+                  child: value
+                      ? Icon(
+                          AppIcons.check,
+                          size: 16,
+                          color: enabled ? c.primary : c.surface4,
+                        )
+                      : null,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../data/api_exception.dart';
 import 'error_view.dart';
+import 'skeleton.dart';
 
-/// Shows data fetched from the server: a spinner while it loads, an
+/// Shows data fetched from the server: a skeleton while it loads, an
 /// [ErrorView] with a retry button when it fails, [builder] once it is there.
 ///
 /// The data is fetched again whenever the parent rebuilds, so screens stay
@@ -15,6 +16,7 @@ class RemoteData<T> extends StatefulWidget {
     required this.load,
     required this.builder,
     this.version,
+    this.inList = false,
   });
 
   final Future<T> Function() load;
@@ -23,6 +25,7 @@ class RemoteData<T> extends StatefulWidget {
   /// When given, the data is only fetched again once this value changes
   /// (compared with `==`), e.g. for a screen that rebuilds on every filter tap.
   final Object? version;
+  final bool inList;
 
   @override
   State<RemoteData<T>> createState() => _RemoteDataState<T>();
@@ -57,7 +60,7 @@ class _RemoteDataState<T> extends State<RemoteData<T>> {
         if (error != null) {
           throw error; // a bug, not a failed request
         }
-        return const Center(child: CircularProgressIndicator());
+        return LoadingRows(margin: !widget.inList);
       },
     );
   }

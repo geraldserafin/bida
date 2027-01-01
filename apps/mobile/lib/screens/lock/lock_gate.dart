@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/auth_service.dart';
 import '../../state/auth_state.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/backdrop.dart';
 import 'lock_screen.dart';
 
 /// Wraps the app and enforces the PIN lock on launch and whenever the app is
@@ -54,8 +57,18 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   /// we don't re-lock on a mere focus change (alt-tab) on desktop.
   bool _wasBackgrounded = false;
 
+  bool _veiled = false;
+
+  static bool get _hasAppSwitcher =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_hasAppSwitcher) {
+      setState(() => _veiled = state != AppLifecycleState.resumed);
+    }
     if (_authInProgress) return;
 
     if (state == AppLifecycleState.paused ||
@@ -88,7 +101,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (_initializing) {
-      return const SizedBox.shrink();
+      return const ColoredBox(color: Brand.night);
     }
     final locked = _hasPin && _locked;
     // The app stays built under the lock screen, so whatever was on screen
@@ -117,6 +130,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
               ),
             ),
           ),
+        if (_veiled) const SkyBackground(child: Center(child: AppLogo())),
       ],
     );
   }

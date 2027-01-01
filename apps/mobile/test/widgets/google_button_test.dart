@@ -44,9 +44,7 @@ void main() {
     expect(find.text('Zaloguj przez Google'), findsOneWidget);
   });
 
-  testWidgets('uses the dark colours of the guidelines in the dark theme', (
-    tester,
-  ) async {
+  testWidgets('uses the dark colours of the guidelines', (tester) async {
     await show(tester, onPressed: () {}, brightness: Brightness.dark);
 
     final material = tester.widget<Material>(

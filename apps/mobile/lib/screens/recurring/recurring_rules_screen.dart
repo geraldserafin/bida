@@ -1,21 +1,27 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../state/budget_state.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/envelope_visuals.dart';
 import '../../util/amounts.dart';
+import '../../util/dates.dart';
+import '../../util/haptics.dart';
 import '../../util/money_format.dart';
 import '../../util/money_steps.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_sheet.dart';
+import '../../widgets/category_tile.dart';
 import '../../widgets/date_field.dart';
-import '../../widgets/fab_bar.dart';
 import '../../widgets/labeled_field.dart';
+import '../../widgets/messages.dart';
 import '../../widgets/pill_chip.dart';
 import '../../widgets/remote_data.dart';
 import '../../widgets/screen_header.dart';
+import '../../widgets/select_field.dart';
+import '../../widgets/settings_row.dart';
 import '../../widgets/surface_card.dart';
 import '../../widgets/toggle_switch.dart';
 
@@ -28,62 +34,58 @@ class RecurringRulesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final c = AppColors.of(context);
     final state = context.watch<BudgetState>();
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: RemoteData<List<RecurringRule>>(
+    return TabPage(
+      title: l10n.recurringTab,
+      onRefresh: state.refresh,
+      children: [
+        RemoteData<List<RecurringRule>>(
+          inList: true,
           version: state.version,
           load: () => state.repository.recurringRules(),
-          builder: (context, rules) => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+          builder: (context, rules) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TabTitle(l10n.recurringTab),
-              const SizedBox(height: 8),
               Text(
                 rules.isEmpty ? l10n.recurringEmptyIntro : l10n.recurringIntro,
-                style: TextStyle(color: AppColors.of(context).textMuted),
+                style: AppType.body2.copyWith(color: c.textSecondary),
               ),
               for (final kind in RuleKind.values) ...[
-                const SizedBox(height: 20),
-                Text(
-                  _heading(l10n, kind),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
+                SectionHeader(_heading(l10n, kind)),
                 for (final r in rules.where((r) => r.kind == kind))
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: 12),
                     child: _RuleRow(rule: r, rules: rules),
                   ),
                 if (!rules.any((r) => r.kind == kind)) _KindHint(kind: kind),
               ],
+              const SizedBox(height: 24),
               if (rules.any(
                 (r) =>
                     r.kind == RuleKind.expense &&
                     r.householdId == state.household?.id,
               )) ...[
-                const SizedBox(height: 12),
                 AppButton(
                   label: l10n.applyAllExpenses(state.household!.name),
                   kind: ButtonKind.secondary,
+                  size: ButtonSize.m,
                   onPressed: () => _applyAll(context),
                 ),
+                const SizedBox(height: 8),
               ],
+              if (rules.isNotEmpty)
+                AppButton(
+                  label: l10n.addRule,
+                  icon: AppIcons.add,
+                  kind: ButtonKind.tonal,
+                  size: ButtonSize.m,
+                  onPressed: () => showRuleSheet(context),
+                ),
             ],
           ),
         ),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: FabBar(
-        children: [
-          AppButton(
-            label: l10n.addRule,
-            height: 48,
-            onPressed: () => showRuleSheet(context),
-          ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -100,16 +102,13 @@ class RecurringRulesScreen extends StatelessWidget {
     );
     if (!ok || result == null) return;
     final (:applied, :todo) = result!;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          todo > 0
-              ? l10n.appliedCountTodo(applied, todo)
-              : applied > 0
-              ? l10n.appliedCount(applied)
-              : l10n.appliedNothing,
-        ),
-      ),
+    showMessage(
+      messenger,
+      todo > 0
+          ? l10n.appliedCountTodo(applied, todo)
+          : applied > 0
+          ? l10n.appliedCount(applied)
+          : l10n.appliedNothing,
     );
   }
 
@@ -120,16 +119,19 @@ class RecurringRulesScreen extends StatelessWidget {
   };
 }
 
-final _shortDay = DateFormat('d.MM');
-final _fullDay = DateFormat('d.MM.yyyy');
-
 String scheduleLabel(AppLocalizations l10n, RecurringRule r) =>
     r.frequency == RuleFrequency.monthly
     ? l10n.monthlyOnDay(r.dayOfMonth ?? 1)
     : l10n.everyWeeksFrom(
         r.everyWeeks ?? 1,
-        DateFormat('d.MM').format(r.anchorOn ?? r.startsOn ?? DateTime.now()),
+        formatDay(r.anchorOn ?? r.startsOn ?? DateTime.now()),
       );
+
+(IconData, Color) _look(RuleKind kind, AppColors c) => switch (kind) {
+  RuleKind.income => (AppIcons.arrowDownward, c.positive),
+  RuleKind.transfer => (AppIcons.swapHoriz, c.data),
+  RuleKind.expense => (AppIcons.receiptLong, c.textSecondary),
+};
 
 class _KindHint extends StatelessWidget {
   const _KindHint({required this.kind});
@@ -139,25 +141,26 @@ class _KindHint extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = AppColors.of(context);
-    final (icon, hint) = switch (kind) {
-      RuleKind.income => (
-        Icons.account_balance_wallet_outlined,
-        l10n.rulesIncomesHint,
-      ),
-      RuleKind.transfer => (Icons.home_outlined, l10n.rulesTransfersHint),
-      RuleKind.expense => (Icons.receipt_long_outlined, l10n.rulesExpensesHint),
+    final (icon, color) = _look(kind, c);
+    final hint = switch (kind) {
+      RuleKind.income => l10n.rulesIncomesHint,
+      RuleKind.transfer => l10n.rulesTransfersHint,
+      RuleKind.expense => l10n.rulesExpensesHint,
     };
     return SurfaceCard(
       onTap: () => showRuleSheet(context, kind: kind),
       child: Row(
         children: [
-          Icon(icon, color: c.accent),
+          CategoryTile(color: color, icon: icon),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(hint, style: TextStyle(color: c.textSoft)),
+            child: Text(
+              hint,
+              style: AppType.body2.copyWith(color: c.textSecondary),
+            ),
           ),
           const SizedBox(width: 12),
-          Icon(Icons.add, color: c.text),
+          const Icon(AppIcons.add),
         ],
       ),
     );
@@ -182,52 +185,100 @@ class _RuleRow extends StatelessWidget {
     final income = rule.followsIncome
         ? rules.where((r) => r.id == rule.incomeRuleId).firstOrNull
         : null;
+    final envelope = rule.envelopeId == null
+        ? null
+        : state.envelopeById(rule.envelopeId!);
+    final (kindIcon, kindColor) = _look(rule.kind, c);
+    final sign = switch (rule.kind) {
+      RuleKind.income => formatIn(rule.amountMinor),
+      RuleKind.transfer => formatMinor(rule.amountMinor),
+      RuleKind.expense => formatOut(rule.amountMinor),
+    };
     return SurfaceCard(
       outline: rule.estimated ? CardOutline.estimate : CardOutline.normal,
-      onTap: () => showRuleSheet(context, existing: rule),
-      child: Row(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          InkWell(
+            onTap: () => showRuleSheet(context, existing: rule),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CategoryTile(
+                    color: envelope?.displayColor ?? kindColor,
+                    icon: envelope?.displayIcon ?? kindIcon,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Opacity(
+                      opacity: rule.active ? 1 : 0.64,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            rule.name,
+                            style: AppType.body1Strong.copyWith(color: c.text),
+                          ),
+                          Text(
+                            rule.followsIncome
+                                ? l10n.wholeIncomeOf(income?.name ?? '')
+                                : sign,
+                            style: AppType.amount1.copyWith(
+                              color: rule.kind == RuleKind.income
+                                  ? c.positive
+                                  : c.text,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            [
+                              if (!rule.followsIncome)
+                                scheduleLabel(l10n, rule),
+                              if (household != null) household.name,
+                              if (rule.estimated) l10n.estimated,
+                              if (rule.toNextPeriod) l10n.toNextPeriod,
+                              if (rule.nextOn != null)
+                                l10n.ruleNext(formatDay(rule.nextOn!)),
+                            ].join(' · '),
+                            style: AppType.caption.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
               children: [
-                Text(rule.name, style: Theme.of(context).textTheme.titleSmall),
-                Text(
-                  [
-                    if (!rule.followsIncome) scheduleLabel(l10n, rule),
-                    if (household != null) household.name,
-                    if (rule.estimated) l10n.estimated,
-                    if (rule.toNextPeriod) l10n.toNextPeriod,
-                    if (rule.nextOn != null)
-                      l10n.ruleNext(_shortDay.format(rule.nextOn!)),
-                  ].join(' · '),
-                  style: TextStyle(color: c.textMuted),
-                ),
-                Text(
-                  rule.followsIncome
-                      ? l10n.wholeIncomeOf(income?.name ?? '')
-                      : formatMinor(rule.amountMinor),
-                ),
                 // it goes when its income goes
-                if (!rule.followsIncome) ...[
-                  const SizedBox(height: 8),
+                if (!rule.followsIncome)
                   SmallButton(
                     label: l10n.applyNow,
                     onPressed: rule.active
                         ? () => applyRuleNow(context, rule)
                         : null,
                   ),
-                ],
+                const Spacer(),
+                ToggleSwitch(
+                  value: rule.active,
+                  semanticLabel: rule.name,
+                  onChanged: (v) => attemptMoney(
+                    context,
+                    () => state.change(
+                      (repo) => repo.saveRule(rule.copyWith(active: v)),
+                    ),
+                  ),
+                ),
               ],
-            ),
-          ),
-          ToggleSwitch(
-            value: rule.active,
-            onChanged: (v) => attemptMoney(
-              context,
-              () => state.change(
-                (repo) => repo.saveRule(rule.copyWith(active: v)),
-              ),
             ),
           ),
         ],
@@ -252,10 +303,10 @@ Future<void> applyRuleNow(BuildContext context, RecurringRule rule) async {
       (rule.kind == RuleKind.expense &&
           periodEnd != null &&
           next.isAfter(periodEnd))) {
-    messenger.showSnackBar(SnackBar(content: Text(l10n.appliedNothing)));
+    showMessage(messenger, l10n.appliedNothing);
     return;
   }
-  final day = _fullDay.format(next);
+  final day = formatLongDay(next);
   final int? amount;
   if (rule.estimated) {
     amount = await askAmount(
@@ -267,9 +318,10 @@ Future<void> applyRuleNow(BuildContext context, RecurringRule rule) async {
   } else if (next.isAfter(DateTime.now())) {
     final early = await confirmDanger(
       context,
-      title: l10n.applyNow,
-      body: l10n.applyEarly(rule.name, day, formatMinor(rule.amountMinor)),
+      title: l10n.applyEarlyTitle,
+      body: l10n.applyEarly(rule.name, day, formatExact(rule.amountMinor)),
       action: l10n.add,
+      danger: false,
     );
     amount = early ? rule.amountMinor : null;
   } else {
@@ -290,16 +342,18 @@ Future<void> applyRuleNow(BuildContext context, RecurringRule rule) async {
       : result!.todo > 0
       ? l10n.appliedToTodo
       : l10n.appliedNothing;
-  messenger.showSnackBar(SnackBar(content: Text(message)));
+  showMessage(messenger, message);
 }
 
 Future<void> showRuleSheet(
   BuildContext context, {
   RecurringRule? existing,
   RuleKind kind = RuleKind.expense,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
+}) => showAppSheet<void>(
+  context,
+  title: existing == null
+      ? AppLocalizations.of(context).addRule
+      : AppLocalizations.of(context).editRule,
   builder: (_) => _RuleSheet(existing: existing, kind: kind),
 );
 
@@ -371,7 +425,10 @@ class _RuleSheetState extends State<_RuleSheet> {
           ? l10n.chooseEnvelope
           : null;
     });
-    if ((_nameError ?? _amountError ?? _envelopeError) != null) return;
+    if ((_nameError ?? _amountError ?? _envelopeError) != null) {
+      Haptics.error();
+      return;
+    }
     final minor = income?.amountMinor ?? parseMinor(_amount.text)!;
     setState(() => _saving = true);
     final state = context.read<BudgetState>();
@@ -398,6 +455,7 @@ class _RuleSheetState extends State<_RuleSheet> {
     });
     if (!mounted) return;
     if (ok) {
+      Haptics.success();
       Navigator.of(context).pop();
     } else {
       setState(() => _saving = false);
@@ -409,11 +467,11 @@ class _RuleSheetState extends State<_RuleSheet> {
     final state = context.read<BudgetState>();
     final yes = await confirmDanger(
       context,
-      title: l10n.deleteRule,
+      title: l10n.deleteRuleTitle,
       body: widget.existing!.kind == RuleKind.income
           ? l10n.deleteIncomeRuleConfirm
           : l10n.deleteRuleConfirm,
-      action: l10n.delete,
+      action: l10n.deleteRule,
     );
     if (!yes || !mounted) return;
     final navigator = Navigator.of(context);
@@ -427,246 +485,219 @@ class _RuleSheetState extends State<_RuleSheet> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<BudgetState>();
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: RemoteData<List<RecurringRule>>(
-        version: state.version,
-        load: () => state.repository.recurringRules(),
-        builder: (context, all) => _form(context, [
-          for (final r in all)
-            if (r.kind == RuleKind.income) r,
-        ]),
-      ),
+    return RemoteData<List<RecurringRule>>(
+      inList: true,
+      version: state.version,
+      load: () => state.repository.recurringRules(),
+      builder: (context, all) => _form(context, [
+        for (final r in all)
+          if (r.kind == RuleKind.income) r,
+      ]),
     );
   }
 
   Widget _form(BuildContext context, List<RecurringRule> incomes) {
     final l10n = AppLocalizations.of(context);
+    final c = AppColors.of(context);
     final state = context.watch<BudgetState>();
     final isNew = widget.existing == null;
     final follows = _follows;
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            isNew ? l10n.addRule : l10n.editRule,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 12),
-          if (isNew)
-            ChipWrap(
-              children: [
-                for (final k in RuleKind.values)
-                  PillChip(
-                    label: switch (k) {
-                      RuleKind.income => l10n.ruleIncome,
-                      RuleKind.transfer => l10n.ruleTransfer,
-                      RuleKind.expense => l10n.ruleExpense,
-                    },
-                    selected: _kind == k,
-                    onTap: () => setState(() => _kind = k),
-                  ),
-              ],
-            ),
-          const SizedBox(height: 12),
-          LabeledField(
-            label: l10n.name,
-            controller: _name,
-            errorText: _nameError,
-            onChanged: (_) => setState(() => _nameError = null),
-          ),
-          if (_kind == RuleKind.transfer && incomes.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            FieldLabel(l10n.transferHowMuch),
-            ChipWrap(
-              children: [
-                PillChip(
-                  label: l10n.fixedAmount,
-                  selected: !follows,
-                  onTap: () => setState(() => _incomeRuleId = null),
-                ),
-                for (final r in incomes)
-                  PillChip(
-                    label: l10n.wholeIncomeOf(r.name),
-                    selected: _incomeRuleId == r.id,
-                    onTap: () => setState(() => _incomeRuleId = r.id),
-                  ),
-              ],
-            ),
-            if (follows) ...[
-              const SizedBox(height: 8),
-              Text(
-                l10n.wholeIncomeHint,
-                style: TextStyle(color: AppColors.of(context).textMuted),
-              ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isNew) ...[
+          SegmentedPills<RuleKind>(
+            options: [
+              (RuleKind.income, l10n.ruleIncome),
+              (RuleKind.transfer, l10n.ruleTransfer),
+              (RuleKind.expense, l10n.ruleExpense),
             ],
-          ],
-          if (!follows) ...[
-            const SizedBox(height: 12),
-            BigAmountField(
-              label: l10n.amount,
-              controller: _amount,
-              error: _amountError,
-              onChanged: (_) => setState(() => _amountError = null),
+            selected: _kind,
+            onSheet: true,
+            onChanged: (k) => setState(() => _kind = k),
+          ),
+          const SizedBox(height: 16),
+        ],
+        LabeledField(
+          label: l10n.name,
+          controller: _name,
+          errorText: _nameError,
+          onSheet: true,
+          onChanged: (_) => setState(() => _nameError = null),
+        ),
+        if (_kind == RuleKind.transfer && incomes.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          FieldLabel(l10n.transferHowMuch),
+          ChipWrap(
+            children: [
+              PillChip(
+                label: l10n.fixedAmount,
+                selected: !follows,
+                onTap: () => setState(() => _incomeRuleId = null),
+              ),
+              for (final r in incomes)
+                PillChip(
+                  label: l10n.wholeIncomeOf(r.name),
+                  selected: _incomeRuleId == r.id,
+                  onTap: () => setState(() => _incomeRuleId = r.id),
+                ),
+            ],
+          ),
+          if (follows) ...[
+            const SizedBox(height: 4),
+            Text(
+              l10n.wholeIncomeHint,
+              style: AppType.caption.copyWith(color: c.textSecondary),
             ),
           ],
-          if (_kind != RuleKind.income) ...[
-            const SizedBox(height: 12),
-            FieldLabel(l10n.household),
-            ChipWrap(
+        ],
+        if (!follows) ...[
+          const SizedBox(height: 16),
+          LabeledField(
+            label: l10n.amount,
+            controller: _amount,
+            errorText: _amountError,
+            onSheet: true,
+            hint: '0,00',
+            suffixText: 'zł',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() => _amountError = null),
+          ),
+        ],
+        if (_kind != RuleKind.income) ...[
+          const SizedBox(height: 16),
+          FieldLabel(l10n.household),
+          ChipWrap(
+            children: [
+              for (final h in state.households)
+                PillChip(
+                  label: h.name,
+                  selected: _householdId == h.id,
+                  onTap: () => setState(() {
+                    _householdId = h.id;
+                    _envelopeId = null;
+                  }),
+                ),
+            ],
+          ),
+        ],
+        if (_kind == RuleKind.expense && _householdId != null) ...[
+          const SizedBox(height: 16),
+          FieldLabel(l10n.envelope),
+          RemoteData<List<Envelope>>(
+            inList: true,
+            version: _householdId,
+            load: () => state.repository.envelopes(_householdId!),
+            builder: (context, envelopes) => ChipWrap(
               children: [
-                for (final h in state.households)
+                for (final e in envelopes.where((e) => !e.archived))
                   PillChip(
-                    label: h.name,
-                    selected: _householdId == h.id,
+                    label: e.name,
+                    selected: _envelopeId == e.id,
                     onTap: () => setState(() {
-                      _householdId = h.id;
-                      _envelopeId = null;
+                      _envelopeId = e.id;
+                      _envelopeError = null;
                     }),
                   ),
               ],
             ),
-          ],
-          if (_kind == RuleKind.expense && _householdId != null) ...[
-            const SizedBox(height: 12),
-            FieldLabel(l10n.envelope),
-            RemoteData<List<Envelope>>(
-              version: _householdId,
-              load: () => state.repository.envelopes(_householdId!),
-              builder: (context, envelopes) => ChipWrap(
-                children: [
-                  for (final e in envelopes.where((e) => !e.archived))
-                    PillChip(
-                      label: e.name,
-                      selected: _envelopeId == e.id,
-                      onTap: () => setState(() {
-                        _envelopeId = e.id;
-                        _envelopeError = null;
-                      }),
-                    ),
-                ],
-              ),
-            ),
-            if (_envelopeError != null) FieldError(_envelopeError!),
-          ],
-          if (!follows) ...[
-            const SizedBox(height: 12),
-            FieldLabel(l10n.frequency),
-            ChipWrap(
-              children: [
-                PillChip(
-                  label: l10n.monthly,
-                  selected: _frequency == RuleFrequency.monthly,
-                  onTap: () =>
-                      setState(() => _frequency = RuleFrequency.monthly),
-                ),
-                PillChip(
-                  label: l10n.weekly,
-                  selected: _frequency == RuleFrequency.weeks,
-                  onTap: () => setState(() => _frequency = RuleFrequency.weeks),
-                ),
-              ],
-            ),
-            if (_frequency == RuleFrequency.monthly)
-              DropdownButton<int>(
-                value: _day,
-                items: [
-                  for (var d = 1; d <= 31; d++)
-                    DropdownMenuItem(
-                      value: d,
-                      child: Text(l10n.monthlyOnDay(d)),
-                    ),
-                ],
-                onChanged: (d) => setState(() => _day = d ?? 1),
-              )
-            else ...[
-              DropdownButton<int>(
-                value: _weeks,
-                items: [
-                  for (var w = 1; w <= 8; w++)
-                    DropdownMenuItem(
-                      value: w,
-                      child: Text(l10n.cycleEveryWeeks(w)),
-                    ),
-                ],
-                onChanged: (w) => setState(() => _weeks = w ?? 1),
-              ),
-              const SizedBox(height: 12),
-              DateField(
-                label: l10n.ruleStart,
-                value: _anchor,
-                firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
-                onChanged: (day) => setState(() => _anchor = day),
-              ),
-              const SizedBox(height: 12),
-            ],
-          ],
-          if (_kind != RuleKind.transfer)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _kind == RuleKind.income
-                        ? l10n.estimatedIncomeRule
-                        : l10n.estimatedExpenseRule,
-                  ),
-                ),
-                ToggleSwitch(
-                  value: _estimated,
-                  onChanged: (v) => setState(() => _estimated = v),
-                ),
-              ],
-            ),
-          if (_kind == RuleKind.transfer)
-            Row(
-              children: [
-                Expanded(child: Text(l10n.toNextPeriodHint)),
-                ToggleSwitch(
-                  value: _toNext,
-                  onChanged: (v) => setState(() => _toNext = v),
-                ),
-              ],
-            ),
-          const SizedBox(height: 16),
-          AppButton(
-            label: l10n.save,
-            busy: _saving,
-            onPressed: () => _save(incomes),
           ),
-          if (!isNew &&
-              widget.existing!.active &&
-              !widget.existing!.followsIncome) ...[
-            const SizedBox(height: 8),
-            AppButton(
-              label: l10n.applyNow,
-              kind: ButtonKind.tonal,
-              onPressed: _saving
-                  ? null
-                  : () async {
-                      final navigator = Navigator.of(context);
-                      await applyRuleNow(context, widget.existing!);
-                      navigator.pop();
-                    },
+          if (_envelopeError != null) FieldError(_envelopeError!),
+        ],
+        if (!follows) ...[
+          const SizedBox(height: 16),
+          FieldLabel(l10n.frequency),
+          const SizedBox(height: 8),
+          SegmentedPills<RuleFrequency>(
+            options: [
+              (RuleFrequency.monthly, l10n.monthly),
+              (RuleFrequency.weeks, l10n.weekly),
+            ],
+            selected: _frequency,
+            onSheet: true,
+            onChanged: (f) => setState(() => _frequency = f),
+          ),
+          const SizedBox(height: 16),
+          if (_frequency == RuleFrequency.monthly)
+            SelectField<int>(
+              label: l10n.ruleDay,
+              value: _day,
+              onSheet: true,
+              options: [
+                for (var d = 1; d <= 31; d++) (d, l10n.monthlyOnDay(d)),
+              ],
+              onChanged: (d) => setState(() => _day = d),
+            )
+          else ...[
+            SelectField<int>(
+              label: l10n.frequency,
+              value: _weeks,
+              onSheet: true,
+              options: [
+                for (var w = 1; w <= 8; w++) (w, l10n.cycleEveryWeeks(w)),
+              ],
+              onChanged: (w) => setState(() => _weeks = w),
             ),
-          ],
-          if (!isNew) ...[
-            const SizedBox(height: 8),
-            AppButton(
-              label: l10n.deleteRule,
-              kind: ButtonKind.secondary,
-              onPressed: _saving ? null : _delete,
+            const SizedBox(height: 16),
+            DateField(
+              label: l10n.ruleStart,
+              value: _anchor,
+              firstDate: DateTime(2000),
+              lastDate: DateTime(2100),
+              onSheet: true,
+              onChanged: (day) => setState(() => _anchor = day),
             ),
           ],
         ],
-      ),
+        const SizedBox(height: 8),
+        if (_kind != RuleKind.transfer)
+          SheetToggle(
+            label: _kind == RuleKind.income
+                ? l10n.estimatedIncomeRule
+                : l10n.estimatedExpenseRule,
+            value: _estimated,
+            onChanged: (v) => setState(() => _estimated = v),
+          )
+        else
+          SheetToggle(
+            label: l10n.toNextPeriodHint,
+            value: _toNext,
+            onChanged: (v) => setState(() => _toNext = v),
+          ),
+        const SizedBox(height: 16),
+        AppButton(
+          label: l10n.save,
+          busy: _saving,
+          raised: true,
+          onPressed: () => _save(incomes),
+        ),
+        if (!isNew &&
+            widget.existing!.active &&
+            !widget.existing!.followsIncome) ...[
+          const SizedBox(height: 8),
+          AppButton(
+            label: l10n.applyNow,
+            kind: ButtonKind.tonal,
+            raised: true,
+            onPressed: _saving
+                ? null
+                : () async {
+                    final navigator = Navigator.of(context);
+                    await applyRuleNow(context, widget.existing!);
+                    navigator.pop();
+                  },
+          ),
+        ],
+        if (!isNew) ...[
+          const SizedBox(height: 8),
+          AppButton(
+            label: l10n.deleteRule,
+            kind: ButtonKind.dangerText,
+            onPressed: _saving ? null : _delete,
+          ),
+        ],
+      ],
     );
   }
 }
