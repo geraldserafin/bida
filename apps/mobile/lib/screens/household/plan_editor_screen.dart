@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -8,15 +7,15 @@ import '../../state/budget_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/envelope_visuals.dart';
 import '../../util/amounts.dart';
+import '../../util/dates.dart';
+import '../../util/haptics.dart';
 import '../../util/money_format.dart';
 import '../../util/money_steps.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_scaffold.dart';
+import '../../widgets/category_tile.dart';
 import '../../widgets/labeled_field.dart';
 import '../../widgets/screen_header.dart';
-import '../../widgets/surface_card.dart';
-import '../../widgets/transaction_row.dart';
-
-final _day = DateFormat('d.MM');
 
 /// The plans of all envelopes of a period at once (F17, F19), with what is
 /// left to plan worked out as the amounts are typed.
@@ -84,7 +83,10 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
 
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
-    if (_envelopes.any((e) => _problem(l10n, e) != null)) return;
+    if (_envelopes.any((e) => _problem(l10n, e) != null)) {
+      Haptics.error();
+      return;
+    }
     final state = context.read<BudgetState>();
     final navigator = Navigator.of(context);
     final changed = [
@@ -111,6 +113,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     await state.refresh();
     if (!mounted) return;
     if (ok) {
+      Haptics.success();
       navigator.pop();
     } else {
       setState(() => _saving = false);
@@ -121,109 +124,101 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = AppColors.of(context);
-    final theme = Theme.of(context);
     final period = widget.summary.period;
     final free = _free;
-    return Scaffold(
-      appBar: FormTopBar(
-        title: l10n.editPlan,
-        where:
-            '${_day.format(period.startsOn)} – ${_day.format(period.endsOn)}',
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: AppButton(
-            label: l10n.savePlan,
-            busy: _saving,
-            onPressed: _envelopes.any((e) => _problem(l10n, e) != null)
-                ? null
-                : _save,
-          ),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          SurfaceCard(
-            outline: free < 0 ? CardOutline.estimate : CardOutline.selected,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final changed = _envelopes.any((e) => _typed(e) != e.planMinor);
+    return PopScope(
+      canPop: !changed || _saving,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final navigator = Navigator.of(context);
+        if (await confirmDiscard(context, l10n)) navigator.pop();
+      },
+      child: AppScaffold(
+        topBar: FormTopBar(modal: true, title: l10n.editPlan),
+        actions: [
+          MergeSemantics(
+            child: Row(
               children: [
-                Text(l10n.freeMoneyLabel, style: theme.textTheme.bodySmall),
-                Text(
-                  formatMinor(free),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    color: free < 0 ? c.warning : c.accent,
+                if (free < 0) ...[
+                  Icon(AppIcons.warning, size: 20, fill: 1, color: c.warning),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: Text(
+                    free < 0 ? l10n.plansExceedBalance : l10n.freeMoneyLabel,
+                    style: AppType.body2.copyWith(
+                      color: free < 0 ? c.warning : c.textSecondary,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 12),
                 Text(
-                  free < 0
-                      ? l10n.plansExceedBalance
-                      : l10n.planBalanceOf(
-                          formatMinor(widget.summary.balanceMinor),
-                        ),
-                  style: TextStyle(
-                    color: free < 0 ? c.warning : c.textMuted,
-                    fontSize: 13,
+                  formatExact(free),
+                  key: const Key('plan-free'),
+                  semanticsLabel: spokenExact(free),
+                  style: AppType.amount1.copyWith(
+                    color: free < 0 ? c.warning : c.text,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          for (final e in _envelopes)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: SurfaceCard(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Row(
-                  children: [
-                    CategoryDot(e.envelope.displayColor),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(e.name, style: theme.textTheme.titleSmall),
-                          Text(
-                            [
-                              l10n.spentAmount(formatMinor(e.spentMinor)),
-                              if (e.recurringMinor > 0)
-                                l10n.recurringInPlan(
-                                  formatMinor(e.recurringMinor),
-                                ),
-                            ].join(' · '),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          if (_problem(l10n, e) case final problem?)
-                            FieldError(problem),
-                        ],
-                      ),
-                    ),
-                    SizedBox(
-                      width: 120,
-                      child: TextField(
-                        key: PlanEditorScreen.fieldKey(e.envelopeId),
-                        controller: _fields[e.envelopeId],
-                        enabled: period.isOpen && !_saving,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textAlign: TextAlign.right,
-                        decoration: const InputDecoration(
-                          hintText: '0',
-                          suffixText: 'zł',
-                          isDense: true,
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          const SizedBox(height: 4),
+          AppButton(label: l10n.savePlan, busy: _saving, onPressed: _save),
         ],
+        body: ListView(
+          padding: pagePadding(context, actions: true),
+          children: [
+            Text(
+              '${formatRange(period.startsOn, period.endsOn)}\n'
+              '${l10n.planBalanceOf(formatExact(widget.summary.balanceMinor))}',
+              style: AppType.body2.copyWith(color: c.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            for (final (i, e) in _envelopes.indexed) ...[
+              if (i > 0) const SizedBox(height: 20),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: CategoryTile(
+                      color: e.envelope.displayColor,
+                      icon: e.envelope.displayIcon,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: LabeledField(
+                      fieldKey: PlanEditorScreen.fieldKey(e.envelopeId),
+                      label: e.name,
+                      controller: _fields[e.envelopeId]!,
+                      enabled: period.isOpen && !_saving,
+                      hint: '0',
+                      suffixText: 'zł',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      textInputAction: i == _envelopes.length - 1
+                          ? TextInputAction.done
+                          : TextInputAction.next,
+                      errorText: _problem(l10n, e),
+                      helper: [
+                        l10n.spentAmount(formatExactShort(e.spentMinor)),
+                        if (e.recurringMinor > 0)
+                          l10n.recurringInPlan(
+                            formatExactShort(e.recurringMinor),
+                          ),
+                      ].join(' · '),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

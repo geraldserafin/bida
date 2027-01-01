@@ -31,7 +31,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get amount => 'Kwota';
 
   @override
-  String get enterAmount => 'Podaj kwotę';
+  String get enterAmount => 'Wpisz kwotę większą niż 0 zł.';
 
   @override
   String get date => 'Data';
@@ -90,19 +90,19 @@ class AppLocalizationsPl extends AppLocalizations {
   String get confirmPin => 'Potwierdź PIN';
 
   @override
-  String get pinTooShort => 'PIN musi mieć co najmniej 6 cyfr';
+  String get pinTooShort => 'PIN ma 6 cyfr';
 
   @override
   String get pinsDontMatch => 'PIN-y nie są zgodne';
 
   @override
-  String get wrongPin => 'Nieprawidłowy PIN';
+  String get wrongPin => 'Nieprawidłowy PIN.';
 
   @override
   String get unlock => 'Odblokuj';
 
   @override
-  String get unlockTitle => 'Wprowadź swój PIN';
+  String get unlockTitle => 'Wpisz PIN';
 
   @override
   String get useBiometrics => 'Użyj biometrii';
@@ -245,10 +245,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get loginSubtitle =>
-      'Zaloguj się adresem e-mail – wyślemy kod. Bez hasła.';
+      'Wyślemy ci kod na e-mail. Bez hasła do zapamiętania.';
 
   @override
-  String get codeFieldLabel => 'Kod z e-maila (6 cyfr)';
+  String get codeFieldLabel => 'Kod z e-maila';
 
   @override
   String get codeValidity => 'Kod jest ważny 15 minut. Nie dotarł?';
@@ -258,10 +258,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get consent =>
-      'Bida zapisuje Twój adres e-mail, imię i dane budżetu, żeby aplikacja mogła działać. Członkowie Twoich gospodarstw widzą Twoje imię albo adres i to, co robisz w gospodarstwie. Portfel widzisz tylko Ty. Konto razem z danymi usuniesz w Ustawieniach.';
+      'Bida zapisuje twój adres e-mail, imię i dane budżetu, żeby aplikacja mogła działać. Członkowie twoich gospodarstw widzą twoje imię albo adres i to, co robisz w gospodarstwie. Portfel widzisz tylko ty. Konto razem z danymi usuniesz w Ustawieniach.';
 
   @override
-  String get consentRequired => 'Bez Twojej zgody nie możemy Cię zalogować.';
+  String get consentRequired => 'Bez twojej zgody nie możemy cię zalogować.';
 
   @override
   String get recurringTab => 'Cykliczne';
@@ -270,7 +270,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get addExpenseShort => '+ Wydatek';
 
   @override
-  String get wizardStartTitle => 'Ustawmy Twój budżet';
+  String get wizardStartTitle => 'Ustawmy twój budżet';
 
   @override
   String get wizardStartBody =>
@@ -283,7 +283,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get descriptionOptional => 'Opis (opcjonalnie)';
 
   @override
-  String get descriptionHint => 'np. zakupy w Biedronce';
+  String get descriptionHint => 'np. Biedronka';
 
   @override
   String get addRule => 'Dodaj regułę';
@@ -343,7 +343,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get closedNothingCarried => 'Tym razem nic nie przeszło dalej.';
 
   @override
-  String get closedOk => 'Super';
+  String get closedOk => 'Dalej';
 
   @override
   String get closedPeriod => 'Zamknięty';
@@ -369,7 +369,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String correctionBody(String amount) {
-    return 'Po tej korekcie portfel zejdzie poniżej zera o $amount. Wycofać brakującą kwotę z gospodarstwa czy zostawić minus do następnego wpływu?';
+    return 'Po tej korekcie portfel zejdzie poniżej zera o $amount. Wycofać brakującą kwotę z gospodarstwa czy zostawić minus do następnego przychodu?';
   }
 
   @override
@@ -397,7 +397,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get cycleHint =>
-      'Okres to czas trwania Twojego budżetu (np. miesiąc lub 2 tygodnie), w którym rozplanowujesz pieniądze w kopertach i kontrolujesz wydatki.';
+      'Okres to czas trwania twojego budżetu (np. miesiąc lub 2 tygodnie), w którym rozplanowujesz pieniądze w kopertach i kontrolujesz wydatki.';
 
   @override
   String cycleEveryWeeks(int weeks) {
@@ -446,7 +446,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deleteAccountBody =>
-      'Portfel, wpływy i reguły znikną. Twoje dodatnie udziały zostaną w gospodarstwach jako pieniądze niczyje. Wpisz swój adres e-mail, żeby potwierdzić.';
+      'Portfel, przychody i reguły znikną. Twoje dodatnie udziały zostaną w gospodarstwach jako pieniądze niczyje. Wpisz swój adres e-mail, żeby potwierdzić.';
 
   @override
   String get deleteHousehold => 'Usuń gospodarstwo';
@@ -505,7 +505,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get errMemberFrozen =>
-      'Właściciel wstrzymał Twoje wydatki w tym gospodarstwie. Odmrozić może Cię tylko właściciel.';
+      'Właściciel wstrzymał twoje wydatki w tym gospodarstwie. Odmrozić może cię tylko właściciel.';
 
   @override
   String errNegativeShare(String list) {
@@ -533,7 +533,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get errWalletNegative =>
-      'Portfel jest na minusie – przelewy są zablokowane do następnego wpływu.';
+      'Portfel jest na minusie – przelewy są zablokowane do następnego przychodu.';
 
   @override
   String get estimated => 'szacowany';
@@ -628,7 +628,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get householdTab => 'Gospodarstwo';
+  String get householdTab => 'Koperty';
 
   @override
   String get invitationPending => 'Czeka na odpowiedź';
@@ -659,7 +659,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String leftAmount(String amount) {
-    return 'zostało $amount';
+    return 'Zostało $amount';
   }
 
   @override
@@ -692,7 +692,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get noExpensesForFilters => 'Brak wydatków dla wybranych filtrów';
 
   @override
-  String get noExpensesInPeriod => 'Brak wydatków w tym okresie.';
+  String get noExpensesInPeriod => 'Brak wydatków w tym okresie';
 
   @override
   String get nobodysMoney => 'Pieniądze niczyje';
@@ -743,7 +743,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get recurringIntro =>
-      'Wykonują się same przy otwarciu aplikacji: najpierw wpływy, potem przelewy, potem wydatki.';
+      'Wykonują się same przy otwarciu aplikacji: najpierw przychody, potem przelewy, potem wydatki.';
 
   @override
   String returnedFrom(String name) {
@@ -762,7 +762,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get ruleExpense => 'Wydatek';
 
   @override
-  String get ruleIncome => 'Wpływ';
+  String get ruleIncome => 'Przychód';
 
   @override
   String get ruleTransfer => 'Przelew';
@@ -771,7 +771,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get rulesExpenses => 'Wydatki cykliczne';
 
   @override
-  String get rulesIncomes => 'Wpływy do portfela';
+  String get rulesIncomes => 'Przychody do portfela';
 
   @override
   String get rulesTransfers => 'Przelewy do gospodarstw';
@@ -815,7 +815,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String stepWalletNegativeBody(String amount) {
-    return 'Portfel zejdzie poniżej zera: będzie $amount. Do następnego wpływu nie zrobisz przelewu.';
+    return 'Portfel zejdzie poniżej zera: będzie $amount. Do następnego przychodu nie zrobisz przelewu.';
   }
 
   @override
@@ -869,7 +869,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String todoIncomeEstimate(String what, String amount) {
-    return 'Wpływ „$what” wszedł z kwotą szacowaną $amount. Skoryguj ją.';
+    return 'Przychód „$what” wszedł z kwotą szacowaną $amount. Skoryguj ją.';
   }
 
   @override
@@ -913,7 +913,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get usedUnconfirmed =>
-      'Przelew częściowo z niepotwierdzonych wpływów.';
+      'Przelew częściowo z niepotwierdzonych przychodów.';
 
   @override
   String get wallet => 'Portfel';
@@ -922,11 +922,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get walletBalance => 'Saldo portfela';
 
   @override
-  String get walletEmpty => 'Nic tu jeszcze nie ma. Dodaj pierwszy wpływ.';
+  String get walletEmpty => 'Nic tu jeszcze nie ma. Dodaj pierwszy przychód.';
 
   @override
   String get walletNegativeHint =>
-      'Portfel jest na minusie: przelewy wrócą po następnym wpływie.';
+      'Portfel jest na minusie: przelewy wrócą po następnym przychodzie.';
 
   @override
   String walletUnconfirmed(String amount) {
@@ -967,7 +967,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get wizardHouseholdBody =>
-      'Gospodarstwo to wspólne miejsce na koperty i okresy – dla Ciebie albo kilku osób.';
+      'Gospodarstwo to wspólne miejsce na koperty i okresy – dla ciebie albo kilku osób.';
 
   @override
   String get wizardHouseholdTitle => 'Twoje gospodarstwo';
@@ -995,7 +995,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get wizardIncomeBody =>
-      'Wpisz, ile pieniędzy masz teraz do rozdania. Trafią do Twojego prywatnego portfela.';
+      'Wpisz, ile pieniędzy masz teraz do rozdania. Trafią do twojego prywatnego portfela.';
 
   @override
   String get yourName => 'Twoje imię';
@@ -1010,14 +1010,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get editEnvelope => 'Edytuj kopertę';
 
   @override
-  String get editIncome => 'Korekta wpływu';
+  String get editIncome => 'Korekta przychodu';
 
   @override
-  String get deleteIncome => 'Usuń wpływ';
+  String get deleteIncome => 'Usuń przychód';
 
   @override
   String deleteIncomeConfirm(String amount) {
-    return 'Usunąć wpływ $amount?';
+    return 'Usunąć przychód $amount?';
   }
 
   @override
@@ -1065,16 +1065,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String get next => 'Dalej';
 
   @override
-  String get income => 'Wpływ';
+  String get income => 'Przychód';
 
   @override
-  String get addIncome => 'Dodaj wpływ';
+  String get addIncome => 'Dodaj przychód';
 
   @override
-  String get addIncomeShort => '+ Wpływ';
+  String get addIncomeShort => '+ Przychód';
 
   @override
-  String get recurringIncomeName => 'Wpływ cykliczny';
+  String get recurringIncomeName => 'Przychód cykliczny';
 
   @override
   String get recurringIncome => 'Powtarzaj co miesiąc';
@@ -1112,7 +1112,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String wholeIncomeOf(String name) {
-    return 'Cały wpływ „$name”';
+    return 'Cały przychód „$name”';
   }
 
   @override
@@ -1123,11 +1123,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get wholeIncomeHint =>
-      'Za każdym razem, gdy wpłynie ten wpływ, cała jego kwota przeleje się do gospodarstwa tego samego dnia. Wpływ szacowany przeleje się dopiero wtedy, gdy potwierdzisz prawdziwą kwotę.';
+      'Za każdym razem, gdy wpłynie ten przychód, cała jego kwota przeleje się do gospodarstwa tego samego dnia. Przychód szacowany przeleje się dopiero wtedy, gdy potwierdzisz prawdziwą kwotę.';
 
   @override
   String get deleteIncomeRuleConfirm =>
-      'To, co reguła już dodała, zostanie. Przelewy, które idą za tym wpływem, też zostaną usunięte.';
+      'To, co reguła już dodała, zostanie. Przelewy, które idą za tym przychodem, też zostaną usunięte.';
 
   @override
   String get editPlan => 'Edytuj plan';
@@ -1263,7 +1263,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get forgotPinBody =>
-      'Wylogujemy Cię i usuniemy PIN z tego urządzenia. Zalogujesz się ponownie kodem z e-maila.';
+      'Wylogujemy cię i usuniemy PIN z tego urządzenia. Zalogujesz się ponownie kodem z e-maila.';
 
   @override
   String get forgotPinAction => 'Wyloguj i usuń PIN';
@@ -1305,7 +1305,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String shareWarning(String amount) {
-    return 'Wydasz więcej, niż masz w tej skarbonce: Twój udział wyniesie $amount.';
+    return 'Wydasz więcej, niż masz w tej skarbonce: twój udział wyniesie $amount.';
   }
 
   @override
@@ -1398,7 +1398,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get closedCarriedAlone =>
-      'Te pieniądze czekają w bieżącym okresie i nadal są Twoje.';
+      'Te pieniądze czekają w bieżącym okresie i nadal są twoje.';
 
   @override
   String get cycleStart => 'Początek okresu';
@@ -1441,4 +1441,277 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get ruleStart => 'Początek';
+
+  @override
+  String get loading => 'Ładowanie…';
+
+  @override
+  String get moreActions => 'Więcej akcji';
+
+  @override
+  String get offlineTitle => 'Brak połączenia';
+
+  @override
+  String get offlineBody => 'Sprawdź internet i spróbuj ponownie.';
+
+  @override
+  String overBy(String amount) {
+    return 'Ponad o $amount';
+  }
+
+  @override
+  String get planUsedUp => 'Wykorzystano';
+
+  @override
+  String get noPlanYet => 'Bez planu';
+
+  @override
+  String spentOfPlan(String spent, String plan) {
+    return '$spent z $plan';
+  }
+
+  @override
+  String get amountTooMuch => 'Maksymalna kwota to 9 999 999,99 zł.';
+
+  @override
+  String get amountUnreadable => 'Nie rozpoznano kwoty.';
+
+  @override
+  String get keyComma => 'przecinek';
+
+  @override
+  String get keyBackspace => 'usuń';
+
+  @override
+  String get addHint => 'Przytrzymaj, aby wybrać typ';
+
+  @override
+  String get addWhat => 'Co dodać';
+
+  @override
+  String get leftToSpend => 'Zostało do wydania';
+
+  @override
+  String get overPlansBy => 'Przekroczono plany o';
+
+  @override
+  String perDay(int days, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '≈ $amount dziennie przez $days dnia',
+      many: '≈ $amount dziennie przez $days dni',
+      few: '≈ $amount dziennie przez $days dni',
+      one: '≈ $amount na ostatni dzień',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String daysToEnd(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days dnia',
+      many: '$days dni',
+      few: '$days dni',
+      one: '1 dzień',
+    );
+    return 'Do końca okresu: $_temp0';
+  }
+
+  @override
+  String get details => 'Szczegóły';
+
+  @override
+  String get hideAmounts => 'Ukryj kwoty';
+
+  @override
+  String get showAmounts => 'Pokaż kwoty';
+
+  @override
+  String expenseAdded(String amount) {
+    return 'Dodano wydatek · $amount';
+  }
+
+  @override
+  String get expenseDeleted => 'Usunięto wydatek';
+
+  @override
+  String get expenseRestored => 'Przywrócono wydatek';
+
+  @override
+  String get changesSaved => 'Zapisano zmiany';
+
+  @override
+  String get discardTitle => 'Odrzucić zmiany?';
+
+  @override
+  String get discardBody => 'Wprowadzone dane zostaną utracone.';
+
+  @override
+  String get discard => 'Odrzuć';
+
+  @override
+  String get keepEditing => 'Wróć do edycji';
+
+  @override
+  String get addDescription => 'Dodaj opis';
+
+  @override
+  String get description => 'Opis';
+
+  @override
+  String get time => 'Godzina';
+
+  @override
+  String get moreEnvelopes => 'Więcej';
+
+  @override
+  String get vibrations => 'Wibracje';
+
+  @override
+  String get reduceMotion => 'Ogranicz animacje';
+
+  @override
+  String get welcome => 'Witaj w';
+
+  @override
+  String get welcomeName => 'Bidzie';
+
+  @override
+  String get signUp => 'Zarejestruj się';
+
+  @override
+  String get loginTitle => 'Zaloguj się';
+
+  @override
+  String get emailHint => 'np. anna@example.com';
+
+  @override
+  String get noAccountHint =>
+      'Nie masz konta? Założy się samo przy pierwszym logowaniu.';
+
+  @override
+  String get codeTitle => 'Wpisz kod';
+
+  @override
+  String resendIn(String time) {
+    return 'Wyślij ponownie ($time)';
+  }
+
+  @override
+  String get signingIn => 'Logowanie…';
+
+  @override
+  String pinDigits(int count) {
+    return 'Wpisano cyfr: $count';
+  }
+
+  @override
+  String get historyEmptyTitle => 'Brak wydatków';
+
+  @override
+  String get historyEmptyBody =>
+      'Dodaj pierwszy wydatek, a zobaczysz, na co idą twoje pieniądze.';
+
+  @override
+  String get historyNoMatchTitle => 'Brak wyników';
+
+  @override
+  String get historyNoMatchBody => 'Zmień albo wyczyść filtry.';
+
+  @override
+  String get addExpense => 'Dodaj wydatek';
+
+  @override
+  String get walletEmptyTitle => 'Brak przychodów';
+
+  @override
+  String get chooseColor => 'Kolor';
+
+  @override
+  String get chooseIcon => 'Ikona';
+
+  @override
+  String get setByYou => 'Ustal plan';
+
+  @override
+  String get pinExactly => 'PIN ma 6 cyfr';
+
+  @override
+  String get signOutTitle => 'Wylogować z tego urządzenia?';
+
+  @override
+  String get deleteAccountTitle => 'Usunąć konto?';
+
+  @override
+  String get deleteHouseholdTitle => 'Usunąć gospodarstwo?';
+
+  @override
+  String get deleteRuleTitle => 'Usunąć regułę?';
+
+  @override
+  String get deleteIncomeTitle => 'Usunąć przychód?';
+
+  @override
+  String get deleteEnvelopeTitle => 'Usunąć kopertę?';
+
+  @override
+  String get removeMemberTitle => 'Usunąć z gospodarstwa?';
+
+  @override
+  String get leaveTitle => 'Wyjść z gospodarstwa?';
+
+  @override
+  String get freezeTitle => 'Zamrozić osobę?';
+
+  @override
+  String get changeRoleTitle => 'Zmienić rolę?';
+
+  @override
+  String get forgotPinTitle => 'Nie pamiętasz PIN-u?';
+
+  @override
+  String get applyEarlyTitle => 'Dodać wcześniej?';
+
+  @override
+  String get emptyEnvelope => 'Wybierz';
+
+  @override
+  String get actionFailed => 'Nie udało się';
+
+  @override
+  String get householdsTitle => 'Gospodarstwa';
+
+  @override
+  String get manageShort => 'Zarządzaj';
+
+  @override
+  String get deposit => 'Wpłać';
+
+  @override
+  String get piggyDetails => 'Szczegóły skarbonki';
+
+  @override
+  String get whatNext => 'Więcej';
+
+  @override
+  String get noFilters => 'Wyczyść filtry';
+
+  @override
+  String ofPlan(String amount) {
+    return 'z $amount';
+  }
+
+  @override
+  String shareOfSpending(String percent) {
+    return '$percent% wszystkich wydatków';
+  }
+
+  @override
+  String get forgotSignOutBody => 'Zalogujesz się ponownie kodem z e-maila.';
+
+  @override
+  String get ruleDay => 'Dzień';
 }

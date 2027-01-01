@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'data/auth_repository.dart';
@@ -93,17 +94,53 @@ class _MoneyPlannerAppState extends State<MoneyPlannerApp> {
             navigatorKey: _navigatorKey,
             onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            themeMode: settings.themeMode,
-            builder: (context, child) {
-              final locked = LockGate(child: child!);
-              return kIsWeb ? PhoneFrame(child: locked) : locked;
-            },
+            theme: AppTheme.night,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                disableAnimations:
+                    settings.reduceMotion ||
+                    MediaQuery.disableAnimationsOf(context),
+              ),
+              child: AnnotatedRegion<SystemUiOverlayStyle>(
+                value: SystemUiOverlayStyle.light.copyWith(
+                  statusBarColor: Colors.transparent,
+                  systemNavigationBarColor: Colors.transparent,
+                ),
+                child: kIsWeb
+                    ? PhoneFrame(child: LockGate(child: child!))
+                    : _ContentWidth(child: LockGate(child: child!)),
+              ),
+            ),
             locale: const Locale('pl'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: const AuthGate(child: HomeShell()),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ContentWidth extends StatelessWidget {
+  const _ContentWidth({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    if (media.size.width <= maxContentWidth) return child;
+    return ColoredBox(
+      color: Brand.night,
+      child: Center(
+        child: SizedBox(
+          width: maxContentWidth,
+          child: MediaQuery(
+            data: media.copyWith(
+              size: Size(maxContentWidth, media.size.height),
+            ),
+            child: child,
           ),
         ),
       ),

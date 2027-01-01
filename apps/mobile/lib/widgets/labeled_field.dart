@@ -4,71 +4,165 @@ import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 
 /// A text field with its label above it ("Pole tekstowe" in the design).
-class LabeledField extends StatelessWidget {
+class LabeledField extends StatefulWidget {
   const LabeledField({
     super.key,
     required this.label,
-    this.controller,
+    required this.controller,
     this.hint,
+    this.helper,
     this.keyboardType,
-    this.validator,
     this.onChanged,
     this.onSubmitted,
     this.autofocus = false,
     this.enabled = true,
-    this.textAlign = TextAlign.start,
+    this.obscure = false,
+    this.onSheet = false,
     this.suffixText,
     this.fieldKey,
-    this.autofillHints,
     this.inputFormatters,
     this.textInputAction,
+    this.maxLength,
     this.errorText,
   });
 
   final String label;
-  final TextEditingController? controller;
+  final TextEditingController controller;
   final String? hint;
+  final String? helper;
   final TextInputType? keyboardType;
-  final FormFieldValidator<String>? validator;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final bool autofocus;
   final bool enabled;
-  final TextAlign textAlign;
+  final bool obscure;
+  final bool onSheet;
   final String? suffixText;
   final Key? fieldKey;
-  final Iterable<String>? autofillHints;
   final List<TextInputFormatter>? inputFormatters;
   final TextInputAction? textInputAction;
+  final int? maxLength;
   final String? errorText;
+
+  @override
+  State<LabeledField> createState() => _LabeledFieldState();
+}
+
+class _LabeledFieldState extends State<LabeledField> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_changed);
+    widget.controller.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(LabeledField old) {
+    super.didUpdateWidget(old);
+    if (old.controller == widget.controller) return;
+    old.controller.removeListener(_changed);
+    widget.controller.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_changed);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final error = widget.errorText;
+    final clearable =
+        _focus.hasFocus &&
+        widget.enabled &&
+        !widget.obscure &&
+        widget.suffixText == null &&
+        widget.controller.text.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        FieldLabel(label),
+        FieldLabel(
+          widget.label,
+          color: !widget.enabled
+              ? c.textDisabled
+              : error != null
+              ? c.danger
+              : _focus.hasFocus
+              ? c.primary
+              : null,
+        ),
         const SizedBox(height: 8),
-        TextFormField(
-          key: fieldKey,
-          controller: controller,
-          keyboardType: keyboardType,
-          validator: validator,
-          onChanged: onChanged,
-          onFieldSubmitted: onSubmitted,
-          autofocus: autofocus,
-          enabled: enabled,
-          textAlign: textAlign,
-          autofillHints: autofillHints,
-          inputFormatters: inputFormatters,
-          textInputAction: textInputAction,
-          style: TextStyle(fontSize: 16, height: 1.5, color: c.text),
-          decoration: InputDecoration(
-            hintText: hint,
-            suffixText: suffixText,
-            errorText: errorText,
+        Semantics(
+          label: widget.label,
+          child: TextField(
+            key: widget.fieldKey,
+            controller: widget.controller,
+            focusNode: _focus,
+            keyboardType: widget.keyboardType,
+            onChanged: widget.onChanged,
+            onSubmitted: widget.onSubmitted,
+            autofocus: widget.autofocus,
+            enabled: widget.enabled,
+            obscureText: widget.obscure,
+            inputFormatters: widget.inputFormatters,
+            textInputAction: widget.textInputAction,
+            maxLength: widget.maxLength,
+            textCapitalization: widget.keyboardType == null
+                ? TextCapitalization.sentences
+                : TextCapitalization.none,
+            cursorWidth: 2,
+            style: AppType.body1.copyWith(
+              color: widget.enabled ? c.text : c.textDisabled,
+            ),
+            decoration: InputDecoration(
+              hintText: widget.hint,
+              helperText: widget.helper,
+              counterText: '',
+              fillColor: !widget.enabled
+                  ? Colors.transparent
+                  : widget.onSheet
+                  ? c.surface3
+                  : c.surface2,
+              error: error == null ? null : FieldError(error),
+              suffixIconConstraints: widget.suffixText == null
+                  ? null
+                  : const BoxConstraints(),
+              suffixIcon: widget.suffixText != null
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 8, right: 16),
+                      child: Text(
+                        widget.suffixText!,
+                        style: AppType.body1.copyWith(color: c.textSecondary),
+                      ),
+                    )
+                  : clearable
+                  ? IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).clearButtonTooltip,
+                      icon: Icon(
+                        AppIcons.cancel,
+                        size: 20,
+                        fill: 1,
+                        color: c.textTertiary,
+                      ),
+                      onPressed: () {
+                        widget.controller.clear();
+                        widget.onChanged?.call('');
+                      },
+                    )
+                  : null,
+            ),
           ),
         ),
       ],
@@ -78,21 +172,18 @@ class LabeledField extends StatelessWidget {
 
 /// The small bold label above a field or a group of chips ("Etykieta").
 class FieldLabel extends StatelessWidget {
-  const FieldLabel(this.text, {super.key});
+  const FieldLabel(this.text, {super.key, this.color});
 
   final String text;
+  final Color? color;
 
   @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: AppColors.of(context).textSoft,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Text(
+    text,
+    style: AppType.body1.copyWith(
+      color: color ?? AppColors.of(context).textSecondary,
+    ),
+  );
 }
 
 class FieldError extends StatelessWidget {
@@ -101,24 +192,97 @@ class FieldError extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 6),
-    child: Text(
-      text,
-      style: TextStyle(color: AppColors.of(context).danger, fontSize: 12),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final color = AppColors.of(context).danger;
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(AppIcons.error, size: 16, fill: 1, color: color),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(text, style: AppType.caption.copyWith(color: color)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-/// An upper-case caption above a section ("Nadtytuł").
-class Overline extends StatelessWidget {
-  const Overline(this.text, {super.key});
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(
+    this.title, {
+    super.key,
+    this.link,
+    this.onLink,
+    this.count,
+    this.icon,
+    this.iconColor,
+  });
 
-  final String text;
+  final String title;
+  final String? link;
+  final VoidCallback? onLink;
+  final int? count;
+  final IconData? icon;
+  final Color? iconColor;
 
   @override
-  Widget build(BuildContext context) =>
-      Text(text.toUpperCase(), style: Theme.of(context).textTheme.labelSmall);
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 20, fill: 1, color: iconColor),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text.rich(
+                  TextSpan(
+                    text: title,
+                    children: [
+                      if (count != null)
+                        TextSpan(
+                          text: ' ($count)',
+                          style: TextStyle(color: c.textSecondary),
+                        ),
+                    ],
+                  ),
+                  style: AppType.title3.copyWith(color: c.text),
+                ),
+              ),
+            ),
+            if (link != null)
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.only(left: 12),
+                ),
+                onPressed: onLink,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(link!),
+                    const SizedBox(width: 4),
+                    const Icon(AppIcons.chevronRight, size: 20),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// A label on the left and a value on the right, e.g. "Data   Dziś, 25.11".
@@ -129,9 +293,7 @@ class ValueRow extends StatelessWidget {
     required this.value,
     this.valueColor,
     this.strong = false,
-    this.small = false,
-    this.onTap,
-    this.divided = false,
+    this.spokenValue,
   });
 
   final String label;
@@ -140,45 +302,40 @@ class ValueRow extends StatelessWidget {
 
   /// Both texts bold, for a total.
   final bool strong;
-
-  /// The muted 14 px label and 13 px value of a summary.
-  final bool small;
-  final VoidCallback? onTap;
-
-  /// Hairlines above and below, as a row of a form.
-  final bool divided;
+  final String? spokenValue;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final labelStyle = strong
-        ? TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.text)
-        : small
-        ? TextStyle(fontSize: 14, height: 1.45, color: c.textMuted)
-        : TextStyle(fontSize: 15, height: 1.5, color: c.textSoft);
-    final valueStyle = TextStyle(
-      fontSize: small ? 13 : 15,
-      fontWeight: FontWeight.w600,
-      color: valueColor ?? c.text,
+    final name = Text(
+      label,
+      style: (strong ? AppType.body1Strong : AppType.body2).copyWith(
+        color: strong ? c.text : c.textSecondary,
+      ),
     );
-    Widget row = Row(
-      children: [
-        Expanded(child: Text(label, style: labelStyle)),
-        const SizedBox(width: 12),
-        Text(value, style: valueStyle),
-      ],
+    final amount = Text(
+      value,
+      semanticsLabel: spokenValue,
+      style: (strong ? AppType.amount1 : AppType.amount2).copyWith(
+        color: valueColor ?? c.text,
+      ),
     );
-    if (divided) {
-      row = Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        decoration: BoxDecoration(
-          border: Border.symmetric(horizontal: BorderSide(color: c.border)),
-        ),
-        alignment: Alignment.center,
-        child: row,
-      );
-    }
-    if (onTap == null) return row;
-    return InkWell(onTap: onTap, child: row);
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: largeText(context)
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [name, amount],
+              )
+            : Row(
+                children: [
+                  Expanded(child: name),
+                  const SizedBox(width: 12),
+                  amount,
+                ],
+              ),
+      ),
+    );
   }
 }

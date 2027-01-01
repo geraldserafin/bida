@@ -1,22 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
-import 'surface_card.dart';
-
-/// The 10 px dot in an envelope's colour that starts most rows.
-class CategoryDot extends StatelessWidget {
-  const CategoryDot(this.color, {super.key, this.size = 10});
-
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-  );
-}
+import '../util/money_format.dart';
+import 'category_tile.dart';
+import 'progress_bar.dart';
 
 /// What a [TransactionRow] shows the amount as.
 enum AmountTone {
@@ -26,139 +14,272 @@ enum AmountTone {
   /// money coming in: green
   income,
 
-  /// only estimated so far: amber, with a dashed card
   estimate,
 }
 
-/// A transaction or rule as a card ("Wiersz transakcji"): a coloured dot, a
-/// name with details under it, and the amount on the right.
-class TransactionRow extends StatelessWidget {
-  const TransactionRow({
+class ListRow extends StatelessWidget {
+  const ListRow({
     super.key,
-    required this.color,
-    required this.title,
-    required this.details,
-    required this.amount,
-    this.tone = AmountTone.normal,
+    required this.child,
     this.onTap,
+    this.semanticLabel,
   });
 
-  final Color color;
-  final String title;
-  final String details;
-  final String amount;
-  final AmountTone tone;
+  final Widget child;
   final VoidCallback? onTap;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return SurfaceCard(
-      outline: tone == AmountTone.estimate
-          ? CardOutline.estimate
-          : CardOutline.normal,
-      onTap: onTap,
-      child: Row(
-        children: [
-          CategoryDot(color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: c.text,
-                  ),
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      child: child,
+    );
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: semanticLabel,
+      excludeSemantics: semanticLabel != null,
+      onTap: semanticLabel == null ? null : onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: onTap == null
+            ? content
+            : Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.m),
+                  onTap: onTap,
+                  child: content,
                 ),
-                const SizedBox(height: 3),
-                Text(details, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            amount,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: switch (tone) {
-                AmountTone.normal => c.text,
-                AmountTone.income => c.accent,
-                AmountTone.estimate => c.estimate,
-              },
-            ),
-          ),
-        ],
+              ),
       ),
     );
   }
 }
 
-/// One envelope of the dashboard ("Koperta"): name, spent of planned, and a
-/// bar in the envelope's colour.
-class EnvelopeBar extends StatelessWidget {
-  const EnvelopeBar({
+class TransactionRow extends StatelessWidget {
+  const TransactionRow({
     super.key,
     required this.color,
-    required this.name,
-    required this.amounts,
-    required this.fraction,
-    this.overspent = false,
+    required this.icon,
+    required this.title,
+    required this.details,
+    required this.amount,
+    required this.spokenAmount,
+    this.meta,
+    this.tone = AmountTone.normal,
+    this.planned = false,
     this.onTap,
   });
 
   final Color color;
-  final String name;
-
-  /// "spent / planned"
-  final String amounts;
-
-  /// How full the bar is, 0..1.
-  final double fraction;
-  final bool overspent;
+  final IconData icon;
+  final String title;
+  final String details;
+  final String amount;
+  final String spokenAmount;
+  final String? meta;
+  final AmountTone tone;
+  final bool planned;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              CategoryDot(color),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  name,
-                  style: TextStyle(fontSize: 14, height: 1.45, color: c.text),
-                ),
+    final large = largeText(context);
+    final amountText = Text(
+      amount,
+      style: AppType.amount1.copyWith(
+        color: switch (tone) {
+          AmountTone.normal => c.text,
+          AmountTone.income => c.positive,
+          AmountTone.estimate => c.warning,
+        },
+      ),
+    );
+    final metaText = meta == null
+        ? null
+        : Text(meta!, style: AppType.caption.copyWith(color: c.textTertiary));
+    return Opacity(
+      opacity: planned ? 0.64 : 1,
+      child: ListRow(
+        onTap: onTap,
+        semanticLabel: [
+          title,
+          if (details.isNotEmpty) details,
+          spokenAmount,
+          ?meta,
+        ].join(', '),
+        child: Row(
+          children: [
+            CategoryTile(color: color, icon: icon),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: large ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.body1Strong.copyWith(color: c.text),
+                  ),
+                  if (details.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      details,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.caption.copyWith(color: c.textSecondary),
+                    ),
+                  ],
+                  if (large) ...[amountText, ?metaText],
+                ],
               ),
-              Text(
-                amounts,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.45,
-                  color: overspent ? c.danger : c.textMuted,
-                ),
+            ),
+            if (!large) ...[
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [amountText, ?metaText],
               ),
             ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: fraction,
-              minHeight: 6,
-              backgroundColor: c.surface2,
-              color: overspent ? c.danger : color,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class EnvelopeRow extends StatelessWidget {
+  const EnvelopeRow({
+    super.key,
+    required this.color,
+    required this.icon,
+    required this.name,
+    required this.spentMinor,
+    required this.planMinor,
+    this.pace,
+    this.note,
+    this.onTap,
+  });
+
+  final Color color;
+  final IconData icon;
+  final String name;
+  final int spentMinor;
+  final int planMinor;
+  final double? pace;
+  final String? note;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = AppColors.of(context);
+    final planned = planMinor > 0;
+    final left = planMinor - spentMinor;
+    final level = budgetLevel(spentMinor, planMinor);
+    final percent = planned ? (spentMinor * 100 / planMinor).round() : null;
+    final (String status, Color tone, IconData? sign) = !planned
+        ? (
+            spentMinor > 0
+                ? l10n.overBy(formatShort(spentMinor))
+                : l10n.noPlanYet,
+            spentMinor > 0 ? c.danger : c.textSecondary,
+            spentMinor > 0 ? AppIcons.error : null,
+          )
+        : left < 0
+        ? (l10n.overBy(formatShort(-left)), c.danger, AppIcons.error)
+        : left == 0
+        ? (l10n.planUsedUp, c.warning, AppIcons.warning)
+        : level == BudgetLevel.near
+        ? (l10n.leftAmount(formatShort(left)), c.warning, AppIcons.warning)
+        : (l10n.leftAmount(formatShort(left)), c.text, null);
+    final spokenStatus = left < 0
+        ? l10n.overBy(spokenMinor(-left))
+        : left == 0 && planned
+        ? l10n.planUsedUp
+        : l10n.leftAmount(spokenMinor(left));
+    return ListRow(
+      onTap: onTap,
+      semanticLabel: [
+        name,
+        l10n.spentOfPlan(spokenMinor(spentMinor), spokenMinor(planMinor)),
+        spokenStatus,
+        if (percent != null) '$percent%',
+        if (note != null && note!.isNotEmpty) note!,
+      ].join(', '),
+      child: Row(
+        children: [
+          CategoryTile(color: color, icon: icon),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.body1Strong.copyWith(color: c.text),
+                      ),
+                    ),
+                    if (percent != null)
+                      Text(
+                        '$percent%',
+                        style: AppType.label2.copyWith(color: c.textSecondary),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                BudgetBar(
+                  fraction: planned
+                      ? spentMinor / planMinor
+                      : (spentMinor > 0 ? 1 : 0),
+                  level: level,
+                  pace: planned ? pace : null,
+                ),
+                const SizedBox(height: 5),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Text(
+                      l10n.spentOfPlan(
+                        formatBare(spentMinor),
+                        formatShort(planMinor),
+                      ),
+                      style: AppType.caption.copyWith(color: c.textSecondary),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (sign != null) ...[
+                          Icon(sign, size: 16, fill: 1, color: tone),
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: Text(
+                            status,
+                            style: AppType.label2.copyWith(color: tone),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                if (note != null && note!.isNotEmpty)
+                  Text(
+                    note!,
+                    style: AppType.caption.copyWith(color: c.textTertiary),
+                  ),
+              ],
             ),
           ),
         ],

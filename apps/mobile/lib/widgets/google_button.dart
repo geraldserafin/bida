@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'pressable.dart';
+
 /// "Sign in with Google", drawn the way Google's branding guidelines ask:
-/// the standard-colour "G" on its own white area, the light or dark colours,
-/// and the logo with its padding. Only the pill shape and the height follow
-/// the app's other buttons.
+/// the standard-colour "G" on its own white area, the dark colours and the
+/// logo with its padding.
 class GoogleButton extends StatelessWidget {
   const GoogleButton({super.key, required this.label, required this.onPressed});
 
@@ -12,63 +13,59 @@ class GoogleButton extends StatelessWidget {
   /// Null disables the button.
   final VoidCallback? onPressed;
 
-  static const _height = 52.0;
+  static const _fill = Color(0xFF131314);
+  static const _stroke = Color(0xFF8E918F);
+  static const _text = Color(0xFFE3E3E3);
 
   @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final fill = dark ? const Color(0xFF131314) : const Color(0xFFFFFFFF);
-    final stroke = dark ? const Color(0xFF8E918F) : const Color(0xFF747775);
-    final text = dark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F);
-    final enabled = onPressed != null;
-
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: Material(
-        color: fill,
-        shape: StadiumBorder(side: BorderSide(color: stroke)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox(
-            height: _height,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // the logo needs a white area to stand on in the dark theme
-                  Container(
-                    width: 22,
-                    height: 22,
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Image.asset(
-                      'assets/google/google_g.png',
-                      semanticLabel: '',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: text,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
+  Widget build(BuildContext context) => Opacity(
+    opacity: onPressed != null ? 1 : 0.5,
+    child: Pressable(
+      onTap: onPressed,
+      onSky: true,
+      color: _fill,
+      contentColor: Colors.white,
+      shape: const StadiumBorder(side: BorderSide(color: _stroke)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // the logo needs a white area to stand on in the dark theme
+              Container(
+                width: 28,
+                height: 28,
+                padding: const EdgeInsets.all(3),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: Image.asset(
+                  'assets/google/google_g.png',
+                  excludeFromSemantics: true,
+                ),
               ),
-            ),
+              const SizedBox(width: 14),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'GoogleSans',
+                    color: _text,
+                    fontSize: 20,
+                    height: 28 / 20,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

@@ -1,22 +1,26 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
-import '../../state/auth_state.dart';
 import '../../state/budget_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/envelope_visuals.dart';
+import '../../util/dates.dart';
 import '../../util/money_format.dart';
 import '../../util/money_steps.dart';
+import '../../widgets/amount_text.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_scaffold.dart';
+import '../../widgets/app_sheet.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/error_view.dart';
-import '../../widgets/fab_bar.dart';
 import '../../widgets/labeled_field.dart';
+import '../../widgets/messages.dart';
+import '../../widgets/progress_bar.dart';
 import '../../widgets/screen_header.dart';
+import '../../widgets/settings_row.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/surface_card.dart';
 import '../../widgets/transaction_row.dart';
 import '../add_expense/add_expense_screen.dart';
@@ -28,12 +32,33 @@ import 'members_screen.dart';
 import 'periods_screen.dart';
 import 'plan_editor_screen.dart';
 
-final _day = DateFormat('d.MM');
+Future<void> _push(BuildContext context, Widget screen) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 
 /// The household tab: its piggy bank in the current or the next period,
 /// the plans of its envelopes and who has how much in it.
 class HouseholdScreen extends StatelessWidget {
   const HouseholdScreen({super.key});
+
+  Future<void> _choose(BuildContext context, Household household) async {
+    final l10n = AppLocalizations.of(context);
+    final state = context.read<BudgetState>();
+    final id = await chooseFromSheet<String>(
+      context,
+      title: l10n.chooseHousehold,
+      selected: household.id,
+      options: [
+        for (final h in state.households) SheetOption(h.id, h.name),
+        SheetOption('+', l10n.newHousehold, leading: const Icon(AppIcons.add)),
+      ],
+    );
+    if (id == null || !context.mounted) return;
+    if (id == '+') {
+      await _push(context, const SetupWizardScreen());
+    } else {
+      await attemptMoney(context, () => state.selectHousehold(id));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,115 +66,64 @@ class HouseholdScreen extends StatelessWidget {
     final state = context.watch<BudgetState>();
     final household = state.household;
     final summary = state.summary;
-    final spending =
-        summary?.period.status == PeriodStatus.current &&
-        household?.frozen == false;
-    return Scaffold(
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: spending
-          ? FabBar(
-              children: [
-                AppButton(
-                  label: l10n.addExpenseShort,
-                  height: 48,
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const AddExpenseScreen()),
-                  ),
-                ),
-              ],
-            )
-          : null,
-      body: SafeArea(
-        bottom: false,
-        child: Builder(
-          builder: (context) {
-            if (state.isLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (state.loadError != null) {
-              return ErrorView(error: state.loadError!, onRetry: state.load);
-            }
-            if (household == null || summary == null) {
-              return Center(
-                child: AppButton(
-                  label: l10n.wizardStart,
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const SetupWizardScreen(),
-                    ),
-                  ),
-                ),
-              );
-            }
-            return RefreshIndicator(
-              onRefresh: state.refresh,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                children: [
-                  _Header(household: household),
-                  const SizedBox(height: 12),
-                  _PeriodSwitch(household: household, shown: summary.period),
-                  const SizedBox(height: 12),
-                  PiggyBankCard(summary: summary),
-                  const SizedBox(height: 12),
-                  _MoneyButtons(summary: summary),
-                  const SizedBox(height: 20),
-                  _Plans(summary: summary),
-                  const SizedBox(height: 20),
-                  SharesCard(summary: summary),
-                  if (summary.forecast != null) ...[
-                    const SizedBox(height: 20),
-                    _ForecastCard(forecast: summary.forecast!),
-                  ],
-                  const SizedBox(height: 20),
-                  _Links(household: household),
-                ],
-              ),
-            );
-          },
+    if (state.isLoading) {
+      return const AppScaffold(body: SafeArea(child: LoadingRows(hero: true)));
+    }
+    if (state.loadError != null) {
+      return AppScaffold(
+        body: SafeArea(
+          child: ErrorView(error: state.loadError!, onRetry: state.load),
         ),
-      ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.household});
-  final Household household;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final state = context.read<BudgetState>();
-    final all = context.watch<BudgetState>().households;
-    return Row(
-      children: [
-        Expanded(
-          child: PopupMenuButton<String>(
-            tooltip: l10n.chooseHousehold,
-            onSelected: (id) async {
-              if (id == '+') {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const SetupWizardScreen()),
-                );
-              } else {
-                await state.selectHousehold(id);
-              }
-            },
-            itemBuilder: (_) => [
-              for (final h in all)
-                PopupMenuItem(value: h.id, child: Text(h.name)),
-              PopupMenuItem(value: '+', child: Text(l10n.newHousehold)),
-            ],
-            child: Row(
-              children: [
-                Flexible(child: TabTitle(household.name)),
-                const Icon(Icons.expand_more),
-              ],
-            ),
+      );
+    }
+    if (household == null || summary == null) {
+      return AppScaffold(
+        body: SafeArea(
+          child: EmptyState(
+            icon: AppIcons.home,
+            title: l10n.wizardStartTitle,
+            body: l10n.wizardStartBody,
+            action: l10n.wizardStart,
+            main: true,
+            onAction: () => _push(context, const SetupWizardScreen()),
           ),
         ),
-        if (household.frozen) Chip(label: Text(l10n.frozen)),
+      );
+    }
+    final open = summary.period.isOpen;
+    return TabPage(
+      title: household.name,
+      onTitle: () => _choose(context, household),
+      onRefresh: state.refresh,
+      children: [
+        if (household.frozen) ...[
+          NoticeBanner(tone: NoticeTone.warning, title: l10n.errMemberFrozen),
+          const SizedBox(height: 16),
+        ] else if (summary.plansExceedBalance && open) ...[
+          NoticeBanner(
+            tone: NoticeTone.warning,
+            title: l10n.plansExceedBalance,
+            actions: [
+              (
+                l10n.changePlan,
+                () => _push(context, PlanEditorScreen(summary: summary)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        _PeriodSwitch(household: household, shown: summary.period),
+        const SizedBox(height: 16),
+        PiggyBank(summary: summary),
+        if (open) ...[
+          const SizedBox(height: 16),
+          _MoneyButtons(summary: summary),
+        ],
+        _Plans(summary: summary),
+        SharesCard(summary: summary),
+        if (summary.forecast != null)
+          _ForecastCard(forecast: summary.forecast!),
+        _Links(household: household),
       ],
     );
   }
@@ -166,26 +140,14 @@ class _PeriodSwitch extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final state = context.read<BudgetState>();
     final starts = household.current.endsOn.add(const Duration(days: 1));
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.openNextPeriod),
-        content: Text(
-          l10n.openNextConfirm(DateFormat('d.MM.yyyy').format(starts)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.openNextPeriod),
-          ),
-        ],
-      ),
+    final yes = await confirmDanger(
+      context,
+      title: l10n.openNextPeriod,
+      body: l10n.openNextConfirm(formatLongDay(starts)),
+      action: l10n.openNextPeriod,
+      danger: false,
     );
-    if (yes != true || !context.mounted) return;
+    if (!yes || !context.mounted) return;
     await attemptMoney(context, () async {
       final period = await state.repository.openNextPeriod(household.id);
       await state.showPeriod(period.id);
@@ -215,27 +177,35 @@ class _PeriodSwitch extends StatelessWidget {
     };
     return Row(
       children: [
-        IconButton.outlined(
+        IconButton(
           tooltip: l10n.previousPeriodTooltip,
           onPressed: previous == null
               ? null
               : () => state.showPeriod(
                   previous.id == household.current.id ? null : previous.id,
                 ),
-          icon: const Icon(Icons.chevron_left),
+          icon: const Icon(AppIcons.chevronLeft),
         ),
         Expanded(
-          child: Column(
-            children: [
-              Text(
-                '${_day.format(shown.startsOn)} – ${_day.format(shown.endsOn)}',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              Text(status, style: TextStyle(color: c.textMuted, fontSize: 12)),
-            ],
+          child: MergeSemantics(
+            child: Column(
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    formatRange(shown.startsOn, shown.endsOn),
+                    style: AppType.title3.copyWith(color: c.text),
+                  ),
+                ),
+                Text(
+                  status,
+                  style: AppType.caption.copyWith(color: c.textSecondary),
+                ),
+              ],
+            ),
           ),
         ),
-        IconButton.outlined(
+        IconButton(
           tooltip: canOpen ? l10n.openNextPeriod : l10n.nextPeriodTooltip,
           onPressed: later != null
               ? () => state.showPeriod(
@@ -244,214 +214,229 @@ class _PeriodSwitch extends StatelessWidget {
               : canOpen
               ? () => _openNext(context)
               : null,
-          icon: Icon(canOpen ? Icons.add : Icons.chevron_right),
+          icon: Icon(canOpen ? AppIcons.add : AppIcons.chevronRight),
         ),
       ],
     );
   }
 }
 
-/// What is free to plan and what the plans hold, up front (F19); the balance
-/// and how it came about (F16) one tap away. The warning when the plans
-/// exceed the balance always shows.
-class PiggyBankCard extends StatefulWidget {
-  const PiggyBankCard({
-    super.key,
-    required this.summary,
-    this.expanded = false,
-  });
+class PiggyBank extends StatefulWidget {
+  const PiggyBank({super.key, required this.summary, this.expanded = false});
   final PeriodSummary summary;
 
   /// Start with the details shown (a past period).
   final bool expanded;
 
   @override
-  State<PiggyBankCard> createState() => _PiggyBankCardState();
+  State<PiggyBank> createState() => _PiggyBankState();
 }
 
-class _PiggyBankCardState extends State<PiggyBankCard> {
+class _PiggyBankState extends State<PiggyBank> {
   late bool _expanded = widget.expanded;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = AppColors.of(context);
-    final theme = Theme.of(context);
     final s = widget.summary;
-    Widget figure(String label, int minor, {Color? color}) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: theme.textTheme.bodySmall),
-          Text(
-            formatMinor(minor),
-            style: theme.textTheme.headlineSmall?.copyWith(color: color),
-          ),
-        ],
-      ),
-    );
-    return SurfaceCard(
-      onTap: () => setState(() => _expanded = !_expanded),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _LeftToSpend(summary: s),
+        const SizedBox(height: 16),
+        SurfaceCard(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              figure(
-                l10n.freeMoneyLabel,
-                s.freeMinor,
-                color: s.freeMinor < 0 ? c.warning : c.accent,
+              ValueRow(
+                label: l10n.freeMoneyLabel,
+                value: formatMinor(s.freeMinor),
+                spokenValue: spokenMinor(s.freeMinor),
+                valueColor: s.freeMinor < 0 ? c.warning : null,
+                strong: true,
               ),
-              figure(l10n.remainingPlans, s.remainingPlansMinor),
-              Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+              ValueRow(
+                label: l10n.piggyBalance,
+                value: formatMinor(s.balanceMinor),
+                spokenValue: spokenMinor(s.balanceMinor),
+              ),
+              if (_expanded) ...[
+                const SizedBox(height: 8),
+                Divider(color: c.borderDefault),
+                const SizedBox(height: 8),
+                for (final (label, minor, color) in [
+                  (l10n.remainingPlans, s.remainingPlansMinor, null),
+                  (l10n.plansTotal, s.plansTotalMinor, null),
+                  (l10n.transfers, s.transfersMinor, null),
+                  if (s.withdrawalsMinor > 0)
+                    (l10n.withdrawals, s.withdrawalsMinor, null),
+                  if (s.carryInMinor > 0) (l10n.carryIn, s.carryInMinor, null),
+                  (l10n.spent, s.spentMinor, null),
+                  if (s.estimatedSpentMinor > 0)
+                    (l10n.estimatedSpent, s.estimatedSpentMinor, c.warning),
+                  if (s.carryOutMinor != null)
+                    (l10n.closedCarried, s.carryOutMinor!, null),
+                ])
+                  ValueRow(
+                    label: label,
+                    value: formatMinor(minor),
+                    spokenValue: spokenMinor(minor),
+                    valueColor: color,
+                  ),
+              ],
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => setState(() => _expanded = !_expanded),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(child: Text(l10n.piggyDetails)),
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0,
+                      duration: AppMotion.of(context, AppMotion.d250),
+                      curve: AppMotion.standard,
+                      child: const Icon(AppIcons.expandMore, size: 20),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-          if (s.plansExceedBalance)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                l10n.plansExceedBalance,
-                style: TextStyle(color: c.warning),
-              ),
-            ),
-          if (_expanded) ...[
-            const Divider(),
-            ValueRow(
-              label: l10n.piggyBalance,
-              value: formatMinor(s.balanceMinor),
-              strong: true,
-            ),
-            ValueRow(
-              small: true,
-              label: l10n.plansTotal,
-              value: formatMinor(s.plansTotalMinor),
-            ),
-            ValueRow(
-              small: true,
-              label: l10n.transfers,
-              value: formatMinor(s.transfersMinor),
-            ),
-            if (s.withdrawalsMinor > 0)
-              ValueRow(
-                small: true,
-                label: l10n.withdrawals,
-                value: formatMinor(s.withdrawalsMinor),
-              ),
-            if (s.carryInMinor > 0)
-              ValueRow(
-                small: true,
-                label: l10n.carryIn,
-                value: formatMinor(s.carryInMinor),
-              ),
-            ValueRow(
-              small: true,
-              label: l10n.spent,
-              value: formatMinor(s.spentMinor),
-            ),
-            if (s.estimatedSpentMinor > 0)
-              ValueRow(
-                small: true,
-                label: l10n.estimatedSpent,
-                value: formatMinor(s.estimatedSpentMinor),
-                valueColor: c.estimate,
-              ),
-            if (s.carryOutMinor != null)
-              ValueRow(
-                label: l10n.closedCarried,
-                value: formatMinor(s.carryOutMinor!),
-              ),
-          ] else
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                l10n.piggyBalanceShort(formatMinor(s.balanceMinor)),
-                style: theme.textTheme.bodySmall?.copyWith(color: c.textMuted),
-              ),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// "Przelej" is the everyday button; "Wycofaj" is rare, so it stays small.
-class _MoneyButtons extends StatelessWidget {
-  const _MoneyButtons({required this.summary});
+class _LeftToSpend extends StatelessWidget {
+  const _LeftToSpend({required this.summary});
   final PeriodSummary summary;
-
-  Period get period => summary.period;
-
-  String _withdrawHint(
-    AppLocalizations l10n,
-    BudgetState state,
-    String? email,
-  ) {
-    final me = state.memberWith(email);
-    final share =
-        summary.shares
-            .where((s) => s.userId == me?.userId)
-            .firstOrNull
-            ?.shareMinor ??
-        0;
-    final most = max(0, min(share, summary.balanceMinor));
-    return [
-      l10n.withdrawHint(formatMinor(most)),
-      if (summary.nobodyLeftMinor > 0)
-        l10n.withdrawNobodys(formatMinor(summary.nobodyLeftMinor)),
-    ].join(' ');
-  }
-
-  Future<void> _move(BuildContext context, {required bool withdraw}) async {
-    final l10n = AppLocalizations.of(context);
-    final state = context.read<BudgetState>();
-    final amount = await askAmount(
-      context,
-      title: withdraw ? l10n.withdraw : l10n.transferFromWallet,
-      message: withdraw
-          ? _withdrawHint(l10n, state, context.read<AuthState>().email)
-          : l10n.transferHint(formatMinor(state.wallet.balanceMinor)),
-      action: withdraw ? l10n.withdraw : l10n.transfer,
-    );
-    if (amount == null || amount <= 0 || !context.mounted) return;
-    MoveOutcome? outcome;
-    if (withdraw) {
-      await attemptMoney(
-        context,
-        () async => outcome = await state.change(
-          (repo) => repo.withdraw(period.id, amount),
-        ),
-      );
-    } else {
-      outcome = await transferWithTopUp(context, state, period.id, amount);
-    }
-    if (!context.mounted || outcome == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    if (outcome!.usedUnconfirmed) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.usedUnconfirmed)));
-    } else if (outcome!.plansExceedBalance) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.plansExceedBalance)));
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    if (!period.isOpen) return const SizedBox.shrink();
+    final c = AppColors.of(context);
+    final s = summary;
+    final current = s.period.status == PeriodStatus.current;
+    final planned = s.plansTotalMinor > 0;
+    final over = planned && s.spentMinor > s.plansTotalMinor;
+    final minor = !planned
+        ? s.freeMinor
+        : over
+        ? s.spentMinor - s.plansTotalMinor
+        : s.remainingPlansMinor;
+    final days = daysLeft(s.period.endsOn);
+    final label = !planned
+        ? l10n.freeMoneyLabel
+        : over
+        ? l10n.overPlansBy
+        : l10n.leftToSpend;
+    final under = !current || !planned
+        ? null
+        : over || minor == 0
+        ? l10n.daysToEnd(days)
+        : l10n.perDay(days, formatShort(minor ~/ (days == 0 ? 1 : days)));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (over) ...[
+                    Icon(AppIcons.error, size: 16, fill: 1, color: c.danger),
+                    const SizedBox(width: 4),
+                  ],
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: AppType.body2.copyWith(color: c.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: HeroAmount(
+                  minor,
+                  color: over || minor < 0 ? c.danger : null,
+                ),
+              ),
+              if (under != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  under,
+                  style: AppType.body2.copyWith(color: c.textSecondary),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (planned) ...[
+          const SizedBox(height: 13),
+          BudgetBar(
+            fraction: s.spentMinor / s.plansTotalMinor,
+            level: budgetLevel(s.spentMinor, s.plansTotalMinor),
+            pace: current
+                ? elapsedFraction(s.period.startsOn, s.period.endsOn)
+                : null,
+            thickness: 8,
+            backdrop: c.background,
+            semanticValue:
+                '${(s.spentMinor * 100 / s.plansTotalMinor).round()}%',
+          ),
+          const SizedBox(height: 5),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            children: [
+              Text(
+                '${l10n.spent} ${formatMinor(s.spentMinor)}',
+                style: AppType.caption.copyWith(color: c.textSecondary),
+              ),
+              Text(
+                l10n.ofPlan(formatShort(s.plansTotalMinor)),
+                style: AppType.caption.copyWith(color: c.textSecondary),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _MoneyButtons extends StatelessWidget {
+  const _MoneyButtons({required this.summary});
+  final PeriodSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Row(
       children: [
         Expanded(
           child: AppButton(
-            label: l10n.transferFromWallet,
+            label: l10n.withdraw,
             kind: ButtonKind.tonal,
-            height: 40,
-            onPressed: () => _move(context, withdraw: false),
+            size: ButtonSize.m,
+            onPressed: () => moveMoney(context, summary, withdraw: true),
           ),
         ),
-        const SizedBox(width: 10),
-        SmallButton(
-          label: l10n.withdraw,
-          outlined: true,
-          onPressed: () => _move(context, withdraw: true),
+        const SizedBox(width: 12),
+        Expanded(
+          child: AppButton(
+            label: l10n.deposit,
+            kind: ButtonKind.tonal,
+            size: ButtonSize.m,
+            onPressed: () => moveMoney(context, summary, withdraw: false),
+          ),
         ),
       ],
     );
@@ -464,90 +449,87 @@ class _Plans extends StatelessWidget {
   const _Plans({required this.summary});
   final PeriodSummary summary;
 
-  void _editPlan(BuildContext context) => Navigator.of(
-    context,
-  ).push(MaterialPageRoute(builder: (_) => PlanEditorScreen(summary: summary)));
+  void _editPlan(BuildContext context) =>
+      _push(context, PlanEditorScreen(summary: summary));
 
   void _tap(BuildContext context, EnvelopeFigures e) {
     if (summary.period.status != PeriodStatus.current) {
       _editPlan(context);
       return;
     }
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AddExpenseScreen(initialEnvelopeId: e.envelopeId),
-      ),
-    );
+    openExpense(context, envelopeId: e.envelopeId);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final open = summary.period.isOpen;
+    final c = AppColors.of(context);
+    final period = summary.period;
+    final open = period.isOpen;
+    final current = period.status == PeriodStatus.current;
+    final free = summary.freeMinor;
+    final pace = current
+        ? elapsedFraction(period.startsOn, period.endsOn)
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        SectionHeader(
+          l10n.envelopes,
+          link: l10n.manageShort,
+          onLink: () => _push(context, const EnvelopesScreen()),
+        ),
+        if (open && free >= 0) ...[
+          Text(
+            free == 0 && summary.balanceMinor == 0 && summary.spentMinor == 0
+                ? l10n.planNoMoney
+                : free > 0
+                ? l10n.freeToPlan(formatMinor(free))
+                : l10n.everythingPlanned,
+            style: AppType.body2.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: 12),
+        ],
+        ListCard(
           children: [
-            Expanded(
-              child: Text(
-                l10n.envelopes,
-                style: Theme.of(context).textTheme.titleMedium,
+            for (final e in context.watch<BudgetState>().inOrder(summary))
+              EnvelopeRow(
+                color: e.envelope.displayColor,
+                icon: e.envelope.displayIcon,
+                name: e.archived ? '${e.name} · ${l10n.archived}' : e.name,
+                spentMinor: e.spentMinor,
+                planMinor: e.planMinor,
+                pace: pace,
+                note: [
+                  if (e.recurringMinor > 0)
+                    l10n.recurringInPlan(formatShort(e.recurringMinor)),
+                  if (e.previousSpentMinor != null)
+                    l10n.comparedToPrevious(
+                      _delta(e.spentMinor, e.previousSpentMinor!),
+                    ),
+                ].join(' · '),
+                onTap: open && !e.archived ? () => _tap(context, e) : null,
               ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const EnvelopesScreen()),
-              ),
-              child: Text(l10n.manageEnvelopes),
-            ),
           ],
         ),
         if (open) ...[
-          _PlanCard(summary: summary, onTap: () => _editPlan(context)),
           const SizedBox(height: 12),
-          if (summary.period.status == PeriodStatus.current)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                l10n.tapEnvelopeToSpend,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-        ],
-        for (final e in context.watch<BudgetState>().inOrder(summary))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: SurfaceCard(
-              onTap: open && !e.archived ? () => _tap(context, e) : null,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  EnvelopeBar(
-                    color: e.envelope.displayColor,
-                    name: e.archived ? '${e.name} · ${l10n.archived}' : e.name,
-                    amounts:
-                        '${formatPlain(e.spentMinor / 100)} / ${formatMinor(e.planMinor)}',
-                    fraction: e.fraction.clamp(0, 1).toDouble(),
-                    overspent: e.leftMinor < 0,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    [
-                      l10n.leftAmount(formatMinor(e.leftMinor)),
-                      if (e.recurringMinor > 0)
-                        l10n.recurringInPlan(formatMinor(e.recurringMinor)),
-                      if (e.previousSpentMinor != null)
-                        l10n.comparedToPrevious(
-                          _delta(e.spentMinor, e.previousSpentMinor!),
-                        ),
-                    ].join(' · '),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
+          AppButton(
+            key: const Key('edit-plan'),
+            label: l10n.editPlan,
+            kind: ButtonKind.tonal,
+            size: ButtonSize.m,
+            onPressed: () => _editPlan(context),
           ),
+          if (current) ...[
+            const SizedBox(height: 8),
+            Text(
+              l10n.tapEnvelopeToSpend,
+              textAlign: TextAlign.center,
+              style: AppType.caption.copyWith(color: c.textSecondary),
+            ),
+          ],
+        ],
       ],
     );
   }
@@ -556,49 +538,9 @@ class _Plans extends StatelessWidget {
   static String _delta(int now, int before) {
     final diff = now - before;
     final sign = diff > 0 ? '+' : '';
-    final percent = before == 0
-        ? ''
-        : ' ($sign${(diff / before * 100).round()}%)';
-    return '$sign${formatMinor(diff)}$percent';
-  }
-}
-
-/// The way into planning the period, in the green of what is chosen: the
-/// key decision of the household.
-class _PlanCard extends StatelessWidget {
-  const _PlanCard({required this.summary, required this.onTap});
-  final PeriodSummary summary;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final c = AppColors.of(context);
-    final free = summary.freeMinor;
-    return SurfaceCard(
-      key: const Key('plan-card'),
-      outline: CardOutline.selected,
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l10n.periodPlan, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 2),
-          Text(
-            free == 0 && summary.balanceMinor == 0 && summary.spentMinor == 0
-                ? l10n.planNoMoney
-                : free > 0
-                ? l10n.freeToPlan(formatMinor(free))
-                : free < 0
-                ? l10n.plansExceedBalance
-                : l10n.everythingPlanned,
-            style: TextStyle(color: free < 0 ? c.warning : c.textMuted),
-          ),
-          const SizedBox(height: 10),
-          AppButton(label: l10n.editPlan, height: 44, onPressed: onTap),
-        ],
-      ),
-    );
+    final rate = before == 0 ? 0 : (diff.abs() / before * 100).round();
+    final percent = before == 0 ? '' : ' (${diff < 0 ? '−' : sign}$rate%)';
+    return '$sign${formatShort(diff)}$percent';
   }
 }
 
@@ -611,35 +553,41 @@ class SharesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = AppColors.of(context);
-    return SurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l10n.shares, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          for (final s in summary.shares)
-            ValueRow(
-              label: s.member ? s.name : '${s.name} · ${l10n.formerMember}',
-              value: formatMinor(s.shareMinor),
-              valueColor: s.shareMinor < 0 ? c.danger : null,
-            ),
-          if (summary.nobodyLeftMinor > 0)
-            ValueRow(
-              label: l10n.nobodysMoney,
-              value: formatMinor(summary.nobodyLeftMinor),
-            ),
-          if (summary.shares.any((s) => s.shareMinor < 0))
-            Text(l10n.negativeShareHint, style: TextStyle(color: c.danger)),
-          if (summary.period.isOpen &&
-              summary.shares.where((s) => s.member).length > 1) ...[
-            const SizedBox(height: 8),
-            Text(
-              l10n.leftoverHint(_day.format(summary.period.endsOn)),
-              style: TextStyle(color: c.textMuted, fontSize: 13),
-            ),
-          ],
-        ],
-      ),
+    final negative = summary.shares.any((s) => s.shareMinor < 0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(l10n.shares),
+        SurfaceCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final s in summary.shares)
+                ValueRow(
+                  label: s.member ? s.name : '${s.name} · ${l10n.formerMember}',
+                  value: formatMinor(s.shareMinor),
+                  spokenValue: spokenMinor(s.shareMinor),
+                  valueColor: s.shareMinor < 0 ? c.danger : null,
+                ),
+              if (summary.nobodyLeftMinor > 0)
+                ValueRow(
+                  label: l10n.nobodysMoney,
+                  value: formatMinor(summary.nobodyLeftMinor),
+                  spokenValue: spokenMinor(summary.nobodyLeftMinor),
+                ),
+              if (negative) FieldError(l10n.negativeShareHint),
+              if (summary.period.isOpen &&
+                  summary.shares.where((s) => s.member).length > 1) ...[
+                const SizedBox(height: 8),
+                Text(
+                  l10n.leftoverHint(formatLongDay(summary.period.endsOn)),
+                  style: AppType.caption.copyWith(color: c.textSecondary),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -652,28 +600,37 @@ class _ForecastCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = AppColors.of(context);
-    return SurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l10n.forecast, style: Theme.of(context).textTheme.titleMedium),
-          ValueRow(
-            small: true,
-            label: l10n.forecastSpent,
-            value: formatMinor(forecast.projectedSpentMinor),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(l10n.forecast),
+        SurfaceCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ValueRow(
+                label: l10n.forecastSpent,
+                value: formatMinor(forecast.projectedSpentMinor),
+                spokenValue: spokenMinor(forecast.projectedSpentMinor),
+              ),
+              ValueRow(
+                label: l10n.forecastRecurring,
+                value: formatMinor(forecast.recurringMinor),
+                spokenValue: spokenMinor(forecast.recurringMinor),
+              ),
+              ValueRow(
+                label: l10n.forecastBalance,
+                value: formatMinor(forecast.projectedBalanceMinor),
+                spokenValue: spokenMinor(forecast.projectedBalanceMinor),
+                strong: true,
+                valueColor: forecast.projectedBalanceMinor < 0
+                    ? c.danger
+                    : null,
+              ),
+            ],
           ),
-          ValueRow(
-            small: true,
-            label: l10n.forecastRecurring,
-            value: formatMinor(forecast.recurringMinor),
-          ),
-          ValueRow(
-            label: l10n.forecastBalance,
-            value: formatMinor(forecast.projectedBalanceMinor),
-            valueColor: forecast.projectedBalanceMinor < 0 ? c.danger : null,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -685,30 +642,35 @@ class _Links extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    void open(Widget screen) =>
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListTile(
-          leading: const Icon(Icons.group_outlined),
-          title: Text(l10n.members),
-          trailing: Text('${household.memberCount}'),
-          onTap: () => open(const MembersScreen()),
-        ),
-        ListTile(
-          leading: const Icon(Icons.history),
-          title: Text(l10n.periods),
-          onTap: () => open(PeriodsScreen(household: household)),
-        ),
-        ListTile(
-          leading: const Icon(Icons.undo),
-          title: Text(l10n.changeLog),
-          onTap: () => open(LogScreen(household: household)),
-        ),
-        ListTile(
-          leading: const Icon(Icons.tune),
-          title: Text(l10n.householdSettings),
-          onTap: () => open(HouseholdSettingsScreen(household: household)),
+        SectionHeader(l10n.household),
+        RowGroup(
+          children: [
+            SettingsRow(
+              icon: AppIcons.group,
+              title: l10n.members,
+              value: '${household.memberCount}',
+              onTap: () => _push(context, const MembersScreen()),
+            ),
+            SettingsRow(
+              icon: AppIcons.calendarToday,
+              title: l10n.periods,
+              onTap: () => _push(context, PeriodsScreen(household: household)),
+            ),
+            SettingsRow(
+              icon: AppIcons.history,
+              title: l10n.changeLog,
+              onTap: () => _push(context, LogScreen(household: household)),
+            ),
+            SettingsRow(
+              icon: AppIcons.settings,
+              title: l10n.householdSettings,
+              onTap: () =>
+                  _push(context, HouseholdSettingsScreen(household: household)),
+            ),
+          ],
         ),
       ],
     );

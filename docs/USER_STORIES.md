@@ -73,7 +73,7 @@ Pojęcia: **wpływ** (pieniądze, które weszły, np. wypłata), **pula** (wpły
 
 ## 8. Ustawienia i dane
 
-- **US-8.1** Zmieniam motyw: ciemny, jasny, systemowy. 📱
+- **US-8.1** Wycofane: aplikacja jest tylko ciemna, zob. [DESIGN.md](DESIGN.md). Zamiast motywu ustawiam ukrywanie kwot, ograniczenie animacji i wibracje. 📱
 - **US-8.2** Eksportuję wydatki do CSV (`Envelope,Subenvelope,Amount,Date,Note`). 🌐
 - **US-8.3** Importuję wydatki z CSV. Brakujące koperty (i podkoperty) są tworzone po nazwie, duplikaty pomijane, widzę ile zaimportowano i ile pominięto. 🌐
 - **US-8.4** Pełna kopia danych (JSON): eksport, podgląd importu (ile jest teraz, ile w kopii) i import, który zastępuje moje dane. 🌐 Jest w API; aplikacja ma na razie tylko CSV.

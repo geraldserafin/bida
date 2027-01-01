@@ -1,75 +1,106 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
-import 'app_icon.dart';
+import 'pressable.dart';
 
 /// The four places of the app, in the order of the bottom menu.
 enum AppTab { dashboard, history, recurring, household }
 
-/// The bottom menu ("Menu dolne"): Pulpit, Historia, Cykliczne, Koperty.
 class BottomMenu extends StatelessWidget {
-  const BottomMenu({super.key, required this.current, required this.onSelect});
+  const BottomMenu({
+    super.key,
+    required this.current,
+    required this.onSelect,
+    required this.onAdd,
+    required this.onAddMenu,
+  });
 
   final AppTab current;
   final ValueChanged<AppTab> onSelect;
+  final VoidCallback onAdd;
+  final VoidCallback onAddMenu;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = AppColors.of(context);
-    return DecoratedBox(
+    final opaque = MediaQuery.highContrastOf(context);
+    final bar = DecoratedBox(
       decoration: BoxDecoration(
-        color: c.background,
+        color: opaque ? c.surface : c.bar,
         border: Border(top: BorderSide(color: c.border)),
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 76,
-          child: Row(
-            children: [
-              _item(
-                AppTab.dashboard,
-                l10n.dashboard,
-                AppIcon.navHome,
-                AppIcon.navHomeActive,
-              ),
-              _item(
-                AppTab.history,
-                l10n.history,
-                AppIcon.navHistory,
-                AppIcon.navHistoryActive,
-              ),
-              _item(
-                AppTab.recurring,
-                l10n.recurringTab,
-                AppIcon.navRecurring,
-                AppIcon.navRecurringActive,
-              ),
-              _item(
-                AppTab.household,
-                l10n.householdTab,
-                AppIcon.navHousehold,
-                AppIcon.navHouseholdActive,
-              ),
-            ],
+        child: MediaQuery.withNoTextScaling(
+          child: SizedBox(
+            height: 64,
+            child: Row(
+              children: [
+                _tab(AppTab.dashboard, l10n.dashboard, AppIcons.home),
+                _tab(AppTab.history, l10n.history, AppIcons.receiptLong),
+                Expanded(
+                  child: Center(
+                    child: Tooltip(
+                      message: l10n.newExpense,
+                      excludeFromSemantics: true,
+                      triggerMode: TooltipTriggerMode.manual,
+                      child: Pressable(
+                        key: const Key('add'),
+                        onTap: onAdd,
+                        onLongPress: onAddMenu,
+                        color: c.primary,
+                        contentColor: c.onPrimary,
+                        pressedOpacity: 0.12,
+                        scale: 0.92,
+                        shape: const CircleBorder(),
+                        semanticLabel: l10n.newExpense,
+                        semanticHint: l10n.addHint,
+                        child: SizedBox.square(
+                          dimension: 56,
+                          child: Icon(
+                            AppIcons.add,
+                            size: 28,
+                            weight: 500,
+                            color: c.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                _tab(AppTab.recurring, l10n.recurringTab, AppIcons.autorenew),
+                _tab(
+                  AppTab.household,
+                  l10n.householdTab,
+                  AppIcons.accountBalanceWallet,
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
-  }
-
-  Widget _item(AppTab tab, String label, AppIcon icon, AppIcon activeIcon) {
-    return Expanded(
-      child: _MenuItem(
-        label: label,
-        icon: tab == current ? activeIcon : icon,
-        active: tab == current,
-        onTap: () => onSelect(tab),
+    if (opaque) return bar;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: bar,
       ),
     );
   }
+
+  Widget _tab(AppTab tab, String label, IconData icon) => Expanded(
+    child: _MenuItem(
+      label: label,
+      icon: icon,
+      active: tab == current,
+      onTap: () => onSelect(tab),
+    ),
+  );
 }
 
 class _MenuItem extends StatelessWidget {
@@ -81,36 +112,63 @@ class _MenuItem extends StatelessWidget {
   });
 
   final String label;
-  final AppIcon icon;
+  final IconData icon;
   final bool active;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final duration = AppMotion.of(context, AppMotion.d150);
+    final narrow = MediaQuery.sizeOf(context).width < 360;
     return Semantics(
+      container: true,
       selected: active,
       button: true,
+      label: narrow ? label : null,
       child: InkResponse(
         onTap: onTap,
         containedInkWell: true,
+        highlightShape: BoxShape.rectangle,
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AppIconView(icon, color: active ? c.primary : c.textMuted),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.fade,
-              softWrap: false,
-              style: TextStyle(
-                fontSize: 12,
-                height: active ? null : 1.45,
-                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                color: active ? c.primary : c.textMuted,
+            SizedBox(height: narrow ? 16 : 6),
+            AnimatedContainer(
+              duration: duration,
+              curve: AppMotion.standard,
+              width: active ? 56 : 28,
+              height: 32,
+              decoration: ShapeDecoration(
+                color: active
+                    ? c.primaryContainer
+                    : c.primaryContainer.withValues(alpha: 0),
+                shape: const StadiumBorder(),
+              ),
+              child: OverflowBox(
+                maxWidth: 56,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: active ? 1 : 0),
+                  duration: duration,
+                  builder: (context, fill, _) => Icon(
+                    icon,
+                    fill: fill,
+                    color: active ? c.onPrimaryContainer : c.textSecondary,
+                  ),
+                ),
               ),
             ),
+            if (!narrow) ...[
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+                style: AppType.label3.copyWith(
+                  color: active ? c.text : c.textSecondary,
+                ),
+              ),
+            ],
           ],
         ),
       ),

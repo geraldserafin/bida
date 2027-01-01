@@ -69,7 +69,7 @@ void main() {
     await tester.tap(find.text('Anuluj'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Bez Twojej zgody nie możemy Cię zalogować.'),
+      find.text('Bez twojej zgody nie możemy cię zalogować.'),
       findsOneWidget,
     );
     expect(backend.requests, isEmpty);
@@ -90,9 +90,8 @@ void main() {
       'email': 'ann@example.com',
     });
 
-    await tester.enterText(find.byKey(LoginScreen.codeFieldKey), '123456');
     await tester.runAsync(() async {
-      await tester.tap(find.text('Zaloguj się'));
+      await tester.enterText(find.byKey(LoginScreen.codeFieldKey), '123456');
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pump();
@@ -118,9 +117,8 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(LoginScreen.codeFieldKey), '000000');
     await tester.runAsync(() async {
-      await tester.tap(find.text('Zaloguj się'));
+      await tester.enterText(find.byKey(LoginScreen.codeFieldKey), '000000');
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pump();

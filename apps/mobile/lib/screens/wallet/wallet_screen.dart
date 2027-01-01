@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -7,18 +6,22 @@ import '../../models/models.dart';
 import '../../state/budget_state.dart';
 import '../../theme/app_theme.dart';
 import '../../util/amounts.dart';
+import '../../util/dates.dart';
+import '../../util/haptics.dart';
 import '../../util/money_format.dart';
 import '../../util/money_steps.dart';
+import '../../widgets/amount_text.dart';
 import '../../widgets/app_button.dart';
-import '../../widgets/fab_bar.dart';
+import '../../widgets/app_scaffold.dart';
+import '../../widgets/app_sheet.dart';
+import '../../widgets/date_field.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/labeled_field.dart';
+import '../../widgets/messages.dart';
 import '../../widgets/remote_data.dart';
 import '../../widgets/screen_header.dart';
-import '../../widgets/surface_card.dart';
-import '../../widgets/toggle_switch.dart';
+import '../../widgets/settings_row.dart';
 import '../../widgets/transaction_row.dart';
-
-final _date = DateFormat('dd.MM.yyyy');
 
 /// The private wallet (F31): what the user can still hand out to
 /// households. Its history has the incomes, transfers and withdrawals (F10).
@@ -31,72 +34,89 @@ class WalletScreen extends StatelessWidget {
     final c = AppColors.of(context);
     final state = context.watch<BudgetState>();
     final wallet = state.wallet;
-    return Scaffold(
-      appBar: FormTopBar(title: l10n.wallet),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: FabBar(
-        children: [
-          AppButton(
-            label: l10n.addIncome,
-            height: 48,
-            onPressed: () => showIncomeSheet(context),
-          ),
-        ],
-      ),
+    return AppScaffold(
+      topBar: FormTopBar(title: l10n.wallet),
+      actions: [
+        AppButton(
+          label: l10n.addIncome,
+          icon: AppIcons.add,
+          onPressed: () => showIncomeSheet(context),
+        ),
+      ],
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        padding: pagePadding(context, actions: true),
         children: [
-          SurfaceCard(
-            child: Column(
-              children: [
-                ValueRow(
-                  label: l10n.walletBalance,
-                  value: formatMinor(wallet.balanceMinor),
-                  strong: true,
-                  valueColor: wallet.negative ? c.danger : null,
-                ),
-                if (wallet.unconfirmedMinor > 0)
-                  ValueRow(
-                    small: true,
-                    label: l10n.walletUnconfirmedLabel,
-                    value: formatMinor(wallet.unconfirmedMinor),
-                    valueColor: c.estimate,
-                  ),
-              ],
+          Text(
+            l10n.walletBalance,
+            style: AppType.body2.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: HeroAmount(
+              wallet.balanceMinor,
+              color: wallet.negative ? c.danger : null,
             ),
           ),
-          if (wallet.negative) ...[
-            const SizedBox(height: 8),
-            Text(l10n.walletNegativeHint, style: TextStyle(color: c.danger)),
+          if (wallet.unconfirmedMinor > 0) ...[
+            const SizedBox(height: 4),
+            Text(
+              l10n.walletUnconfirmed(formatMinor(wallet.unconfirmedMinor)),
+              style: AppType.body2.copyWith(color: c.warning),
+            ),
           ],
-          const SizedBox(height: 16),
+          if (wallet.negative) ...[
+            const SizedBox(height: 16),
+            NoticeBanner(
+              tone: NoticeTone.danger,
+              title: l10n.walletNegativeHint,
+            ),
+          ],
+          const SizedBox(height: 24),
           RemoteData<List<WalletEntry>>(
+            inList: true,
             version: state.version,
             load: () => state.repository.walletEntries(),
-            builder: (context, entries) => Column(
-              children: [
-                if (entries.isEmpty) Text(l10n.walletEmpty),
-                for (final e in entries)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: TransactionRow(
-                      color: e.isIn && !_planned(e) ? c.accent : c.textMuted,
-                      title: _title(l10n, e),
-                      details: _date.format(e.onDate),
-                      amount:
-                          '${e.isIn ? '+' : '−'}${formatMinor(e.amountMinor)}',
-                      tone: e.estimated
-                          ? AmountTone.estimate
-                          : (e.isIn && !_planned(e)
-                                ? AmountTone.income
-                                : AmountTone.normal),
-                      onTap: e.kind == WalletEntryKind.income
-                          ? () => showIncomeSheet(context, existing: e)
-                          : null,
-                    ),
+            builder: (context, entries) => entries.isEmpty
+                ? EmptyState(
+                    icon: AppIcons.accountBalanceWallet,
+                    title: l10n.walletEmptyTitle,
+                    body: l10n.walletEmpty,
+                  )
+                : ListCard(
+                    children: [
+                      for (final e in entries)
+                        TransactionRow(
+                          color: e.isIn && !_planned(e)
+                              ? c.positive
+                              : c.textSecondary,
+                          icon: switch (e.kind) {
+                            WalletEntryKind.income => AppIcons.arrowDownward,
+                            _ => AppIcons.swapHoriz,
+                          },
+                          title: _title(l10n, e),
+                          details: [
+                            if (_planned(e)) l10n.plannedIncome,
+                            if (e.estimated) l10n.estimated,
+                          ].join(' · '),
+                          meta: formatDay(e.onDate),
+                          amount: e.isIn
+                              ? formatIn(e.amountMinor)
+                              : formatOut(e.amountMinor),
+                          spokenAmount:
+                              '${e.isIn ? 'plus' : 'minus'} ${spokenMinor(e.amountMinor)}',
+                          planned: _planned(e),
+                          tone: e.estimated
+                              ? AmountTone.estimate
+                              : e.isIn && !_planned(e)
+                              ? AmountTone.income
+                              : AmountTone.normal,
+                          onTap: e.kind == WalletEntryKind.income
+                              ? () => showIncomeSheet(context, existing: e)
+                              : null,
+                        ),
+                    ],
                   ),
-              ],
-            ),
           ),
         ],
       ),
@@ -107,11 +127,7 @@ class WalletScreen extends StatelessWidget {
       e.kind == WalletEntryKind.income && e.onDate.isAfter(DateTime.now());
 
   String _title(AppLocalizations l10n, WalletEntry e) => switch (e.kind) {
-    WalletEntryKind.income => [
-      e.note ?? l10n.income,
-      if (_planned(e)) l10n.plannedIncome,
-      if (e.estimated) l10n.estimated,
-    ].join(' · '),
+    WalletEntryKind.income => e.note ?? l10n.income,
     WalletEntryKind.transfer => l10n.transferTo(e.householdName ?? ''),
     WalletEntryKind.withdrawal => l10n.withdrawalFrom(e.householdName ?? ''),
     WalletEntryKind.giveBack => l10n.returnedFrom(e.householdName ?? ''),
@@ -120,9 +136,11 @@ class WalletScreen extends StatelessWidget {
 
 /// Adds an income, or corrects (and deletes) one (F25).
 Future<void> showIncomeSheet(BuildContext context, {WalletEntry? existing}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
+    showAppSheet<void>(
+      context,
+      title: existing == null
+          ? AppLocalizations.of(context).addIncome
+          : AppLocalizations.of(context).editIncome,
       builder: (_) => _IncomeSheet(existing: existing),
     );
 
@@ -167,7 +185,10 @@ class _IncomeSheetState extends State<_IncomeSheet> {
   Future<void> _save() async {
     final problem = amountProblem(AppLocalizations.of(context), _amount.text);
     setState(() => _amountError = problem);
-    if (problem != null) return;
+    if (problem != null) {
+      Haptics.error();
+      return;
+    }
     final minor = parseMinor(_amount.text)!;
     setState(() => _saving = true);
     final state = context.read<BudgetState>();
@@ -212,6 +233,7 @@ class _IncomeSheetState extends State<_IncomeSheet> {
           );
     if (!mounted) return;
     if (ok) {
+      Haptics.success();
       await state.refresh();
       if (mounted) Navigator.of(context).pop();
     } else {
@@ -225,9 +247,9 @@ class _IncomeSheetState extends State<_IncomeSheet> {
     final existing = widget.existing!;
     final yes = await confirmDanger(
       context,
-      title: l10n.deleteIncome,
-      body: l10n.deleteIncomeConfirm(formatMinor(existing.amountMinor)),
-      action: l10n.delete,
+      title: l10n.deleteIncomeTitle,
+      body: l10n.deleteIncomeConfirm(formatExact(existing.amountMinor)),
+      action: l10n.deleteIncome,
     );
     if (!yes || !mounted) return;
     final ok = await sendWithCorrection(
@@ -244,86 +266,66 @@ class _IncomeSheetState extends State<_IncomeSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            widget.existing == null ? l10n.addIncome : l10n.editIncome,
-            style: Theme.of(context).textTheme.titleLarge,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LabeledField(
+          label: l10n.amount,
+          controller: _amount,
+          autofocus: true,
+          onSheet: true,
+          hint: '0,00',
+          suffixText: 'zł',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          errorText: _amountError,
+          onChanged: (_) => setState(() => _amountError = null),
+        ),
+        const SizedBox(height: 16),
+        DateField(
+          label: l10n.date,
+          value: _onDate,
+          firstDate: DateTime(2000),
+          lastDate: DateTime(2100),
+          onSheet: true,
+          onChanged: (day) => setState(() => _onDate = day),
+        ),
+        const SizedBox(height: 16),
+        LabeledField(
+          label: l10n.descriptionOptional,
+          controller: _note,
+          onSheet: true,
+        ),
+        const SizedBox(height: 8),
+        SheetToggle(
+          label: l10n.estimatedIncome,
+          value: _estimated,
+          onChanged: (v) => setState(() => _estimated = v),
+        ),
+        if (widget.existing == null)
+          SheetToggle(
+            label: _recurring
+                ? l10n.recurringIncomeOn(_onDate.day)
+                : l10n.recurringIncome,
+            value: _recurring,
+            onChanged: (v) => setState(() => _recurring = v),
           ),
-          const SizedBox(height: 16),
-          BigAmountField(
-            label: l10n.amount,
-            controller: _amount,
-            autofocus: true,
-            error: _amountError,
-            onChanged: (_) => setState(() => _amountError = null),
+        const SizedBox(height: 16),
+        AppButton(
+          label: l10n.save,
+          busy: _saving,
+          raised: true,
+          onPressed: _save,
+        ),
+        if (widget.existing != null) ...[
+          const SizedBox(height: 8),
+          AppButton(
+            label: l10n.deleteIncome,
+            kind: ButtonKind.dangerText,
+            onPressed: _saving ? null : _delete,
           ),
-          const SizedBox(height: 12),
-          ValueRow(
-            label: l10n.date,
-            value: _date.format(_onDate),
-            divided: true,
-            onTap: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: _onDate,
-                firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
-              );
-              if (picked != null) setState(() => _onDate = picked);
-            },
-          ),
-          const SizedBox(height: 12),
-          LabeledField(label: l10n.descriptionOptional, controller: _note),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: Text(l10n.estimatedIncome)),
-              ToggleSwitch(
-                value: _estimated,
-                onChanged: (v) => setState(() => _estimated = v),
-              ),
-            ],
-          ),
-          if (widget.existing == null) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _recurring
-                        ? l10n.recurringIncomeOn(_onDate.day)
-                        : l10n.recurringIncome,
-                  ),
-                ),
-                ToggleSwitch(
-                  value: _recurring,
-                  onChanged: (v) => setState(() => _recurring = v),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 16),
-          AppButton(label: l10n.save, busy: _saving, onPressed: _save),
-          if (widget.existing != null) ...[
-            const SizedBox(height: 8),
-            AppButton(
-              label: l10n.deleteIncome,
-              kind: ButtonKind.secondary,
-              onPressed: _saving ? null : _delete,
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 }

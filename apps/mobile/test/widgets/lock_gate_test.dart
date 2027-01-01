@@ -35,6 +35,9 @@ void main() {
   testWidgets('the PIN covers a screen opened on top of the home screen', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(402, 874);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final backend = FakeBackend()
       ..on('POST /auth/logout', (_) => const Reply(null, status: 204));
     final auth = AuthState(AuthRepository(backend.dio(), SessionStore()));
@@ -57,11 +60,16 @@ void main() {
     expect(find.byType(LockScreen), findsOneWidget);
     expect(find.text('pulpit'), findsNothing);
 
-    await tester.enterText(find.byType(TextField), '123456');
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Odblokuj'));
-      await Future<void>.delayed(const Duration(seconds: 2));
-    });
+    for (final digit in '123456'.split('')) {
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(Key('pin-$digit')));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pump();
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 2)),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(LockScreen), findsNothing);
 
@@ -85,5 +93,39 @@ void main() {
     expect(find.byType(LockScreen), findsNothing);
     expect(backend.sent('POST /auth/logout').length, 1);
     expect(await tester.runAsync(() => AuthService().hasPin()), isFalse);
+  });
+
+  testWidgets('a longer PIN from before still unlocks', (tester) async {
+    tester.view.physicalSize = const Size(402, 874);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await AuthService().setPin('12345678');
+      await const FlutterSecureStorage().delete(key: 'pin_length');
+    });
+    var unlocked = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pl'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: LockScreen(
+          auth: AuthService(),
+          onUnlocked: () => unlocked = true,
+          onForgotten: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final digit in '12345678'.split('')) {
+      await tester.tap(find.byKey(Key('pin-$digit')));
+      await tester.pump();
+    }
+    expect(unlocked, isFalse);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Odblokuj'));
+      await Future<void>.delayed(const Duration(seconds: 2));
+    });
+    expect(unlocked, isTrue);
   });
 }

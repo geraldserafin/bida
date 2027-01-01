@@ -5,16 +5,20 @@ import 'package:provider/provider.dart';
 import '../../data/google_sign_in.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/auth_service.dart';
-
 import '../../state/app_settings.dart';
 import '../../state/auth_state.dart';
 import '../../state/budget_state.dart';
 import '../../theme/app_theme.dart';
+import '../../util/haptics.dart';
 import '../../util/money_steps.dart';
-import '../../widgets/pill_chip.dart';
+import '../../widgets/app_button.dart';
+import '../../widgets/app_scaffold.dart';
+import '../../widgets/app_sheet.dart';
+import '../../widgets/labeled_field.dart';
+import '../../widgets/messages.dart';
 import '../../widgets/screen_header.dart';
-import '../../widgets/surface_card.dart';
-import '../../widgets/toggle_switch.dart';
+import '../../widgets/settings_row.dart';
+import '../../widgets/skeleton.dart';
 import '../wallet/wallet_screen.dart';
 
 /// App settings: general, appearance, security, data.
@@ -61,11 +65,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final pin = await _showPinSetup();
       if (pin == null) return;
       await _auth.setPin(pin);
-      messenger.showSnackBar(SnackBar(content: Text(l10n.pinSaved)));
+      showMessage(messenger, l10n.pinSaved);
     } else {
       if (!await _askCurrentPin()) return;
       await _auth.clearPin();
-      messenger.showSnackBar(SnackBar(content: Text(l10n.lockDisabled)));
+      showMessage(messenger, l10n.lockDisabled);
     }
     await _load();
   }
@@ -77,13 +81,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final pin = await _showPinSetup();
     if (pin == null) return;
     await _auth.setPin(pin);
-    messenger.showSnackBar(SnackBar(content: Text(l10n.pinSaved)));
+    showMessage(messenger, l10n.pinSaved);
   }
 
   Future<bool> _askCurrentPin() async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (_) => _CurrentPinDialog(auth: _auth),
+      await showAppSheet<bool>(
+        context,
+        title: AppLocalizations.of(context).currentPin,
+        builder: (_) => _CurrentPinForm(auth: _auth),
       ) ==
       true;
 
@@ -92,9 +97,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() => _biometricEnabled = enabled);
   }
 
-  Future<String?> _showPinSetup() => showDialog<String>(
-    context: context,
-    builder: (_) => const _PinSetupDialog(),
+  Future<String?> _showPinSetup() => showAppSheet<String>(
+    context,
+    title: AppLocalizations.of(context).setPin,
+    builder: (_) => const _PinSetupForm(),
   );
 
   // ---- the dashboard and the account -----------------------------------------
@@ -102,18 +108,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _pickRange(AppSettings settings) async {
     final l10n = AppLocalizations.of(context);
     final state = context.read<BudgetState>();
-    final range = await showDialog<DashboardRange>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(l10n.dashboardShows),
-        children: [
-          for (final r in DashboardRange.values)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(ctx).pop(r),
-              child: Text(_rangeLabel(l10n, r)),
-            ),
-        ],
-      ),
+    final range = await chooseFromSheet<DashboardRange>(
+      context,
+      title: l10n.dashboardShows,
+      selected: settings.dashboardRange,
+      options: [
+        for (final r in DashboardRange.values)
+          SheetOption(r, _rangeLabel(l10n, r)),
+      ],
     );
     if (range == null || !mounted) return;
     DateTimeRange? custom;
@@ -141,34 +143,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final l10n = AppLocalizations.of(context);
     final state = context.read<BudgetState>();
     final auth = context.read<AuthState>();
-    final name = TextEditingController(text: auth.name ?? '');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.yourName),
-        content: TextField(
-          controller: name,
-          autofocus: true,
-          decoration: InputDecoration(
-            helperText: l10n.yourNameHint,
-            helperMaxLines: 2,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.save),
-          ),
-        ],
-      ),
+    final text = await askText(
+      context,
+      title: l10n.yourName,
+      label: l10n.yourName,
+      helper: l10n.yourNameHint,
+      initial: auth.name ?? '',
+      action: l10n.save,
     );
-    final text = name.text.trim();
-    name.dispose();
-    if (ok != true || !mounted) return;
+    if (text == null || !mounted) return;
     final newName = text.isEmpty ? null : text;
     final saved = await attemptMoney(
       context,
@@ -183,40 +166,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final l10n = AppLocalizations.of(context);
     final state = context.read<BudgetState>();
     final auth = context.read<AuthState>();
-    final email = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.deleteAccount),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l10n.deleteAccountBody),
-            TextField(
-              controller: email,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(labelText: l10n.email),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.deleteAccount),
-          ),
-        ],
-      ),
+    final typed = await showAppSheet<String>(
+      context,
+      title: l10n.deleteAccountTitle,
+      builder: (_) => const _DeleteAccountForm(),
     );
-    final typed = email.text.trim();
-    email.dispose();
-    if (ok != true || !mounted) return;
+    if (typed == null || !mounted) return;
     final deleted = await attemptMoney(
       context,
       () => state.repository.deleteAccount(typed),
@@ -227,25 +182,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _signOut() async {
     final l10n = AppLocalizations.of(context);
     final auth = context.read<AuthState>();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.signOut),
-        content: Text(l10n.signOutConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.signOut),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDanger(
+      context,
+      title: l10n.signOutTitle,
+      body: l10n.forgotSignOutBody,
+      action: l10n.signOut,
+      danger: false,
     );
     // the app closes this screen once the user is signed out
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     if (await attemptMoney(context, auth.signOut)) await signOutOfGoogle();
   }
 
@@ -256,126 +201,127 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final c = AppColors.of(context);
 
     if (_loading) {
-      return Scaffold(
-        appBar: FormTopBar(title: l10n.settings),
-        body: const Center(child: CircularProgressIndicator()),
+      return AppScaffold(
+        topBar: FormTopBar(title: l10n.settings),
+        body: const LoadingRows(),
       );
     }
 
-    return Scaffold(
-      appBar: FormTopBar(title: l10n.settings),
+    return AppScaffold(
+      topBar: FormTopBar(title: l10n.settings),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: pagePadding(context),
         children: [
           // ---- Account ----
-          _SectionHeader(l10n.account),
-          _Group(
+          RowGroup(
+            title: l10n.account,
             children: [
-              _Row(
-                icon: Icons.person_outline,
+              SettingsRow(
+                icon: AppIcons.mail,
                 title: context.watch<AuthState>().email ?? '',
                 subtitle: l10n.signedInLabel,
               ),
-              _Row(
-                icon: Icons.badge_outlined,
+              SettingsRow(
+                icon: AppIcons.badge,
                 title: l10n.yourName,
-                subtitle: context.watch<AuthState>().name,
+                value: context.watch<AuthState>().name,
                 onTap: _setName,
               ),
-              _Row(
-                icon: Icons.account_balance_wallet_outlined,
+              SettingsRow(
+                icon: AppIcons.accountBalanceWallet,
                 title: l10n.wallet,
-                onTap: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (_) => const WalletScreen())),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const WalletScreen()),
+                ),
               ),
             ],
           ),
 
           // ---- Appearance and the dashboard ----
-          _SectionHeader(l10n.appearance),
-          _Group(
+          RowGroup(
+            title: l10n.appearance,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(l10n.theme, style: _Row.titleStyle(context)),
-                    const SizedBox(height: 10),
-                    SegmentedPills<ThemeMode>(
-                      trayColor: c.surface2,
-                      options: [
-                        (ThemeMode.dark, l10n.themeDark),
-                        (ThemeMode.light, l10n.themeLight),
-                        (ThemeMode.system, l10n.themeAuto),
-                      ],
-                      selected: settings.themeMode,
-                      onChanged: settings.setThemeMode,
-                    ),
-                  ],
-                ),
-              ),
-              _Row(
-                icon: Icons.date_range_outlined,
+              SettingsRow(
+                icon: AppIcons.dateRange,
                 title: l10n.dashboardShows,
                 subtitle: _rangeLabel(l10n, settings.dashboardRange),
                 onTap: () => _pickRange(settings),
+              ),
+              SettingsRow(
+                icon: AppIcons.visibilityOff,
+                title: l10n.hideAmounts,
+                toggled: settings.hideAmounts,
+                onToggle: (_) => context.read<BudgetState>().toggleAmounts(),
+              ),
+              SettingsRow(
+                icon: AppIcons.animation,
+                title: l10n.reduceMotion,
+                toggled: settings.reduceMotion,
+                onToggle: settings.setReduceMotion,
+              ),
+              SettingsRow(
+                icon: AppIcons.vibration,
+                title: l10n.vibrations,
+                toggled: settings.haptics,
+                onToggle: settings.setHaptics,
               ),
             ],
           ),
 
           // ---- Security ----
-          _SectionHeader(l10n.security),
-          _Group(
+          RowGroup(
+            title: l10n.security,
             children: [
-              _Row(
-                icon: Icons.lock_outline,
+              SettingsRow(
+                icon: AppIcons.lock,
                 title: l10n.appLock,
                 subtitle: l10n.appLockSubtitle,
-                trailing: ToggleSwitch(
-                  value: _hasPin,
-                  onChanged: _toggleLock,
-                  semanticLabel: l10n.appLock,
-                ),
+                toggled: _hasPin,
+                onToggle: _toggleLock,
               ),
               if (_hasPin)
-                _Row(
-                  icon: Icons.pin_outlined,
+                SettingsRow(
+                  icon: AppIcons.pin,
                   title: l10n.changePin,
                   onTap: _changePin,
                 ),
               if (_hasPin && _biometricAvailable)
-                _Row(
-                  icon: Icons.fingerprint,
+                SettingsRow(
+                  icon: AppIcons.fingerprint,
                   title: l10n.biometricUnlock,
-                  trailing: ToggleSwitch(
-                    value: _biometricEnabled,
-                    onChanged: _toggleBiometric,
-                    semanticLabel: l10n.biometricUnlock,
-                  ),
+                  toggled: _biometricEnabled,
+                  onToggle: _toggleBiometric,
                 ),
             ],
           ),
 
-          const SizedBox(height: 24),
-          _Group(
+          const SizedBox(height: 32),
+          RowGroup(
             children: [
-              _Row(icon: Icons.logout, title: l10n.signOut, onTap: _signOut),
-              _Row(
-                icon: Icons.person_remove_outlined,
+              SettingsRow(
+                icon: AppIcons.logout,
+                title: l10n.signOut,
+                trailing: const SizedBox.shrink(),
+                onTap: _signOut,
+              ),
+            ],
+          ),
+          const SizedBox(height: 32),
+          RowGroup(
+            children: [
+              SettingsRow(
+                icon: AppIcons.delete,
                 title: l10n.deleteAccount,
                 danger: true,
                 onTap: _deleteAccount,
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          Center(
-            child: Text(
-              '${l10n.appTitle} v$appVersion',
-              style: TextStyle(color: c.textMuted, fontSize: 12),
-            ),
+          const SizedBox(height: 24),
+          Text(
+            '${l10n.appTitle} v$appVersion',
+            textAlign: TextAlign.center,
+            style: AppType.caption.copyWith(color: c.textTertiary),
           ),
         ],
       ),
@@ -386,123 +332,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
 /// The version of the build, given by the release workflow.
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: 'dev');
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: AppColors.of(context).textMuted,
-        ),
-      ),
-    );
-  }
-}
-
-/// Rows that belong together, in one card with hairlines between them.
-class _Group extends StatelessWidget {
-  const _Group({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return SurfaceCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: c.border),
-            children[i],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// One setting: an icon, its name (and what it is set to), and a switch or
-/// a chevron when it opens something.
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.trailing,
-    this.onTap,
-    this.danger = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-  final bool danger;
-
-  static TextStyle titleStyle(BuildContext context) => TextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.w600,
-    color: AppColors.of(context).text,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final color = danger ? c.danger : null;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Icon(icon, size: 22, color: color ?? c.textMuted),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: titleStyle(context).copyWith(color: color),
-                  ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle!,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                ],
-              ),
-            ),
-            if (trailing != null)
-              trailing!
-            else if (onTap != null)
-              Icon(Icons.chevron_right, color: c.textMuted),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CurrentPinDialog extends StatefulWidget {
-  const _CurrentPinDialog({required this.auth});
+class _CurrentPinForm extends StatefulWidget {
+  const _CurrentPinForm({required this.auth});
 
   final AuthService auth;
 
   @override
-  State<_CurrentPinDialog> createState() => _CurrentPinDialogState();
+  State<_CurrentPinForm> createState() => _CurrentPinFormState();
 }
 
-class _CurrentPinDialogState extends State<_CurrentPinDialog> {
+class _CurrentPinFormState extends State<_CurrentPinForm> {
   final _controller = TextEditingController();
   bool _wrong = false;
 
@@ -518,47 +357,51 @@ class _CurrentPinDialogState extends State<_CurrentPinDialog> {
     if (ok) {
       Navigator.of(context).pop(true);
     } else {
-      setState(() => _wrong = true);
+      Haptics.error();
       _controller.clear();
+      setState(() => _wrong = true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l10n.currentPin),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        obscureText: true,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(errorText: _wrong ? l10n.wrongPin : null),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LabeledField(
+          label: l10n.enterPin,
+          controller: _controller,
+          autofocus: true,
+          obscure: true,
+          onSheet: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          errorText: _wrong ? l10n.wrongPin : null,
+          onChanged: (_) {
+            if (_wrong) setState(() => _wrong = false);
+          },
+          onSubmitted: (_) => _submit(),
         ),
-        FilledButton(onPressed: _submit, child: Text(l10n.confirm)),
+        const SizedBox(height: 24),
+        AppButton(label: l10n.confirm, raised: true, onPressed: _submit),
       ],
     );
   }
 }
 
-class _PinSetupDialog extends StatefulWidget {
-  const _PinSetupDialog();
+class _PinSetupForm extends StatefulWidget {
+  const _PinSetupForm();
 
   @override
-  State<_PinSetupDialog> createState() => _PinSetupDialogState();
+  State<_PinSetupForm> createState() => _PinSetupFormState();
 }
 
-class _PinSetupDialogState extends State<_PinSetupDialog> {
+class _PinSetupFormState extends State<_PinSetupForm> {
   final _pinController = TextEditingController();
   final _confirmController = TextEditingController();
-  String? _error;
+  String? _pinError;
+  String? _confirmError;
 
   @override
   void dispose() {
@@ -570,12 +413,14 @@ class _PinSetupDialogState extends State<_PinSetupDialog> {
   void _submit() {
     final l10n = AppLocalizations.of(context);
     final pin = _pinController.text;
-    if (pin.length < 6) {
-      setState(() => _error = l10n.pinTooShort);
-      return;
-    }
-    if (pin != _confirmController.text) {
-      setState(() => _error = l10n.pinsDontMatch);
+    setState(() {
+      _pinError = pin.length == AuthService.pinLength ? null : l10n.pinTooShort;
+      _confirmError = _pinError == null && pin != _confirmController.text
+          ? l10n.pinsDontMatch
+          : null;
+    });
+    if (_pinError != null || _confirmError != null) {
+      Haptics.error();
       return;
     }
     Navigator.of(context).pop(pin);
@@ -584,43 +429,97 @@ class _PinSetupDialogState extends State<_PinSetupDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l10n.setPin),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _pinController,
-            autofocus: true,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-              labelText: l10n.enterPin,
-              counterText: '',
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _confirmController,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              labelText: l10n.confirmPin,
-              errorText: _error,
-              counterText: '',
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
+    final digits = [
+      FilteringTextInputFormatter.digitsOnly,
+      LengthLimitingTextInputFormatter(AuthService.pinLength),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LabeledField(
+          label: l10n.enterPin,
+          controller: _pinController,
+          autofocus: true,
+          obscure: true,
+          onSheet: true,
+          helper: l10n.pinTooShort,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.next,
+          inputFormatters: digits,
+          errorText: _pinError,
+          onChanged: (_) => setState(() => _pinError = null),
         ),
-        FilledButton(onPressed: _submit, child: Text(l10n.save)),
+        const SizedBox(height: 16),
+        LabeledField(
+          label: l10n.confirmPin,
+          controller: _confirmController,
+          obscure: true,
+          onSheet: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: digits,
+          errorText: _confirmError,
+          onChanged: (_) => setState(() => _confirmError = null),
+          onSubmitted: (_) => _submit(),
+        ),
+        const SizedBox(height: 24),
+        AppButton(label: l10n.save, raised: true, onPressed: _submit),
+      ],
+    );
+  }
+}
+
+class _DeleteAccountForm extends StatefulWidget {
+  const _DeleteAccountForm();
+
+  @override
+  State<_DeleteAccountForm> createState() => _DeleteAccountFormState();
+}
+
+class _DeleteAccountFormState extends State<_DeleteAccountForm> {
+  final _email = TextEditingController();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final typed = _email.text.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.deleteAccountBody,
+          style: AppType.body2.copyWith(
+            color: AppColors.of(context).textSecondary,
+          ),
+        ),
+        const SizedBox(height: 16),
+        LabeledField(
+          label: l10n.email,
+          controller: _email,
+          onSheet: true,
+          keyboardType: TextInputType.emailAddress,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 24),
+        AppButton(
+          label: l10n.deleteAccount,
+          kind: ButtonKind.danger,
+          onPressed: typed.isEmpty
+              ? null
+              : () => Navigator.of(context).pop(typed),
+        ),
+        const SizedBox(height: 8),
+        AppButton(
+          label: l10n.cancel,
+          kind: ButtonKind.tonal,
+          raised: true,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
       ],
     );
   }

@@ -8,7 +8,7 @@ class PhoneFrame extends StatelessWidget {
 
   final Widget child;
 
-  static const width = 400.0;
+  static const width = 402.0;
   static const _bezel = 10.0;
   static const _margin = 24.0;
   static const _radius = 44.0;
@@ -23,17 +23,16 @@ class PhoneFrame extends StatelessWidget {
 
     final height = (media.size.height - 2 * _margin).clamp(480.0, 860.0);
     final screen = Size(width, height - 2 * _bezel);
-    final dark = Theme.of(context).brightness == Brightness.dark;
 
     return ColoredBox(
-      color: dark ? const Color(0xFF05070A) : const Color(0xFFE5E9EF),
+      color: const Color(0xFF020203),
       child: Center(
         child: Container(
           width: width + 2 * _bezel,
           height: height,
           padding: const EdgeInsets.all(_bezel),
           decoration: BoxDecoration(
-            color: const Color(0xFF111418),
+            color: const Color(0xFF19152D),
             borderRadius: BorderRadius.circular(_radius + _bezel),
             boxShadow: const [
               BoxShadow(

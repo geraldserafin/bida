@@ -1,28 +1,33 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../state/budget_state.dart';
 import '../../theme/app_theme.dart';
+import '../../util/dates.dart';
 import '../../util/money_format.dart';
+import '../../util/money_steps.dart';
+import '../../widgets/amount_text.dart';
 import '../../widgets/app_button.dart';
-import '../../widgets/fab_bar.dart';
+import '../../widgets/app_scaffold.dart';
+import '../../widgets/backdrop.dart';
 import '../../widgets/bottom_menu.dart';
+import '../../widgets/category_tile.dart';
 import '../../widgets/error_view.dart';
-import '../../widgets/logo_box.dart';
+import '../../widgets/labeled_field.dart';
+import '../../widgets/pressable.dart';
 import '../../widgets/screen_header.dart';
+import '../../widgets/skeleton.dart';
+import '../../widgets/sky_screen.dart';
+import '../../widgets/sky_widgets.dart';
 import '../../widgets/surface_card.dart';
-import '../add_expense/add_expense_screen.dart';
 import '../home/home_shell.dart';
 import '../settings/settings_screen.dart';
 import '../setup_wizard/setup_wizard_screen.dart';
 import '../summary/closed_summary_screen.dart';
 import '../wallet/wallet_screen.dart';
 import 'todo_card.dart';
-
-final _day = DateFormat('d.MM');
 
 /// Home tab ("Pulpit"): the wallet as of today, the to-do list, and the
 /// households over the range chosen in the settings (F38).
@@ -55,48 +60,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final state = context.watch<BudgetState>();
     if (!state.isLoading && state.loadError == null) _showSummaries(state);
-    final empty = state.households.isEmpty;
 
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Builder(
-          builder: (context) {
-            if (state.isLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final loadError = state.loadError;
-            if (loadError != null) {
-              return ErrorView(error: loadError, onRetry: state.load);
-            }
-            if (empty) return const _SetUpPrompt();
-            return RefreshIndicator(
-              onRefresh: state.load,
-              child: _Overview(state: state),
-            );
-          },
+    if (state.isLoading) {
+      return const AppScaffold(body: SafeArea(child: LoadingRows(hero: true)));
+    }
+    final loadError = state.loadError;
+    if (loadError != null) {
+      return AppScaffold(
+        body: SafeArea(
+          child: ErrorView(error: loadError, onRetry: state.load),
         ),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: empty || state.isLoading || state.loadError != null
-          ? null
-          : FabBar(
-              children: [
-                AppButton(
-                  label: l10n.addExpenseShort,
-                  height: 48,
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const AddExpenseScreen()),
-                  ),
-                ),
-              ],
-            ),
-    );
+      );
+    }
+    if (state.households.isEmpty) return const _SetUpPrompt();
+    return _Overview(state: state);
   }
 }
+
+void _openSettings(BuildContext context) => Navigator.of(
+  context,
+).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
 
 /// Before there is a household: the invitations, and the set-up wizard.
 class _SetUpPrompt extends StatelessWidget {
@@ -105,58 +90,41 @@ class _SetUpPrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: IconButton(
+    return SkyScreen(
+      top: [
+        Row(
+          children: [
+            const LogoWithName(),
+            const Spacer(),
+            IconButton(
               tooltip: l10n.settings,
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+              icon: const Icon(AppIcons.settings, color: SkyColors.text),
+              onPressed: () => _openSettings(context),
             ),
+          ],
+        ),
+        const SizedBox(height: 40),
+        Semantics(
+          header: true,
+          child: Text(
+            l10n.wizardStartTitle,
+            style: AppType.title1.copyWith(color: SkyColors.text),
           ),
         ),
-        Expanded(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const InvitationsCard(),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: LogoBox(),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    l10n.wizardStartTitle,
-                    style: theme.textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.wizardStartBody,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: AppColors.of(context).textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  AppButton(
-                    label: l10n.wizardStart,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const SetupWizardScreen(),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+        const SizedBox(height: 16),
+        Text(
+          l10n.wizardStartBody,
+          style: AppType.body2.copyWith(color: SkyColors.textSecondary),
+        ),
+        const SizedBox(height: 24),
+        const InvitationsCard(onSky: true),
+      ],
+      buttonFrom: 0.52,
+      buttons: [
+        SkyButton(
+          label: l10n.wizardStart,
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SetupWizardScreen()),
           ),
         ),
       ],
@@ -171,94 +139,121 @@ class _Overview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final c = AppColors.of(context);
     final range = state.dashboardRange;
-    final overview = state.overview;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+    final hidden = state.settings.hideAmounts;
+    final households =
+        state.overview?.households ?? const <HouseholdOverview>[];
+    return TabPage(
+      title: l10n.dashboard,
+      onRefresh: state.load,
+      actions: [
+        IconButton(
+          tooltip: hidden ? l10n.showAmounts : l10n.hideAmounts,
+          isSelected: hidden,
+          style: hidden
+              ? IconButton.styleFrom(
+                  backgroundColor: c.primaryContainer,
+                  foregroundColor: c.onPrimaryContainer,
+                )
+              : null,
+          icon: Icon(
+            hidden ? AppIcons.visibilityOff : AppIcons.visibility,
+            fill: hidden ? 1 : 0,
+            color: hidden ? c.onPrimaryContainer : null,
+          ),
+          onPressed: state.toggleAmounts,
+        ),
+        IconButton(
+          tooltip: l10n.settings,
+          icon: const Icon(AppIcons.settings),
+          onPressed: () => _openSettings(context),
+        ),
+      ],
       children: [
-        Row(
-          children: [
-            Expanded(child: TabTitle(l10n.dashboard)),
-            IconButton(
-              tooltip: l10n.settings,
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
-            ),
-          ],
+        _WalletHero(wallet: state.wallet),
+        const InvitationsCard(),
+        const TodoCard(),
+        SectionHeader(l10n.householdsTitle),
+        Text(
+          formatRange(range.start, range.end),
+          style: AppType.caption.copyWith(color: c.textSecondary),
         ),
         const SizedBox(height: 12),
-        const InvitationsCard(),
-        _WalletCard(wallet: state.wallet),
-        const SizedBox(height: 16),
-        const TodoCard(),
-        Text(
-          l10n.dashboardRangeLabel(
-            _day.format(range.start),
-            _day.format(range.end),
-          ),
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        for (final h in overview?.households ?? const <HouseholdOverview>[])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _HouseholdCard(household: h),
-          ),
+        for (final (i, h) in households.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          _HouseholdCard(household: h),
+        ],
       ],
     );
   }
 }
 
-class _WalletCard extends StatelessWidget {
-  const _WalletCard({required this.wallet});
+class _WalletHero extends StatelessWidget {
+  const _WalletHero({required this.wallet});
   final Wallet wallet;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = AppColors.of(context);
-    final theme = Theme.of(context);
-    return SurfaceCard(
-      outline: wallet.negative ? CardOutline.estimate : CardOutline.normal,
+    return Pressable(
+      scale: 0.98,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.m),
+      ),
+      semanticLabel: [
+        '${l10n.wallet}: ${spokenMinor(wallet.balanceMinor)}',
+        if (wallet.unconfirmedMinor > 0)
+          l10n.walletUnconfirmed(spokenMinor(wallet.unconfirmedMinor)),
+        if (wallet.negative) l10n.walletNegativeHint,
+      ].join('. '),
       onTap: () => Navigator.of(
         context,
-      ).push(MaterialPageRoute(builder: (_) => const WalletScreen())),
-      child: Row(
-        children: [
-          Icon(Icons.account_balance_wallet_outlined, color: c.accent),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      ).push(MaterialPageRoute<void>(builder: (_) => const WalletScreen())),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                Text(l10n.wallet, style: theme.textTheme.bodySmall),
+                if (wallet.negative) ...[
+                  Icon(AppIcons.error, size: 16, fill: 1, color: c.danger),
+                  const SizedBox(width: 4),
+                ],
                 Text(
-                  formatMinor(wallet.balanceMinor),
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: wallet.negative ? c.danger : null,
-                  ),
+                  l10n.wallet,
+                  style: AppType.body2.copyWith(color: c.textSecondary),
                 ),
-                if (wallet.unconfirmedMinor > 0)
-                  Text(
-                    l10n.walletUnconfirmed(
-                      formatMinor(wallet.unconfirmedMinor),
-                    ),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: c.estimate,
-                    ),
-                  ),
-                if (wallet.negative)
-                  Text(
-                    l10n.walletNegativeHint,
-                    style: theme.textTheme.bodySmall?.copyWith(color: c.danger),
-                  ),
+                const SizedBox(width: 4),
+                Icon(AppIcons.chevronRight, size: 20, color: c.textSecondary),
               ],
             ),
-          ),
-          const Icon(Icons.chevron_right),
-        ],
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: HeroAmount(
+                wallet.balanceMinor,
+                color: wallet.negative ? c.danger : null,
+              ),
+            ),
+            if (wallet.unconfirmedMinor > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.walletUnconfirmed(formatMinor(wallet.unconfirmedMinor)),
+                style: AppType.body2.copyWith(color: c.warning),
+              ),
+            ],
+            if (wallet.negative) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.walletNegativeHint,
+                style: AppType.body2.copyWith(color: c.textSecondary),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -272,8 +267,16 @@ class _HouseholdCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = AppColors.of(context);
-    final theme = Theme.of(context);
+    final over = household.freeMinor < 0;
     return SurfaceCard(
+      semanticLabel: [
+        household.name,
+        '${l10n.piggyBalance}: ${spokenMinor(household.balanceMinor)}',
+        l10n.householdSpentInRange(spokenMinor(household.spentMinor)),
+        over
+            ? l10n.plansExceedBalance
+            : l10n.freeMoney(spokenMinor(household.freeMinor)),
+      ].join(', '),
       onTap: () async {
         await context.read<BudgetState>().selectHousehold(household.id);
         if (!context.mounted) return;
@@ -282,31 +285,47 @@ class _HouseholdCard extends StatelessWidget {
         );
       },
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
+              CategoryTile(color: c.data, icon: AppIcons.home),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text(household.name, style: theme.textTheme.titleMedium),
+                child: Text(
+                  household.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.title3.copyWith(color: c.text),
+                ),
               ),
-              Text(
-                formatMinor(household.balanceMinor),
-                style: theme.textTheme.titleMedium,
-              ),
+              const SizedBox(width: 12),
+              AmountText(household.balanceMinor),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 12),
           Text(
             l10n.householdSpentInRange(formatMinor(household.spentMinor)),
-            style: theme.textTheme.bodySmall,
+            style: AppType.caption.copyWith(color: c.textSecondary),
           ),
-          Text(
-            household.freeMinor < 0
-                ? l10n.plansExceedBalance
-                : l10n.freeMoney(formatMinor(household.freeMinor)),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: household.freeMinor < 0 ? c.warning : c.textMuted,
-            ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              if (over) ...[
+                Icon(AppIcons.warning, size: 16, fill: 1, color: c.warning),
+                const SizedBox(width: 4),
+              ],
+              Expanded(
+                child: Text(
+                  over
+                      ? l10n.plansExceedBalance
+                      : l10n.freeMoney(formatMinor(household.freeMinor)),
+                  style: AppType.caption.copyWith(
+                    color: over ? c.warning : c.textSecondary,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -316,46 +335,66 @@ class _HouseholdCard extends StatelessWidget {
 
 /// Invitations to households waiting for the user's answer (F13).
 class InvitationsCard extends StatelessWidget {
-  const InvitationsCard({super.key});
+  const InvitationsCard({super.key, this.onSky = false});
+
+  final bool onSky;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final c = AppColors.of(context);
     final state = context.watch<BudgetState>();
     if (state.invitations.isEmpty) return const SizedBox.shrink();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final i in state.invitations)
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: SurfaceCard(
-              outline: CardOutline.selected,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.invitationTo(i.householdName),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  if (i.invitedBy != null) Text(l10n.invitedBy(i.invitedBy!)),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      SmallButton(
-                        label: l10n.accept,
-                        onPressed: () => state.acceptInvitation(i.id),
+            padding: EdgeInsets.only(top: onSky ? 0 : 16, bottom: 12),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: onSky ? Brand.violet : c.infoContainer,
+                borderRadius: BorderRadius.circular(AppRadius.l),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.invitationTo(i.householdName),
+                      style: AppType.body1Strong.copyWith(color: c.text),
+                    ),
+                    if (i.invitedBy != null)
+                      Text(
+                        l10n.invitedBy(i.invitedBy!),
+                        style: AppType.body2.copyWith(color: c.textSecondary),
                       ),
-                      const SizedBox(width: 8),
-                      SmallButton(
-                        label: l10n.decline,
-                        outlined: true,
-                        onPressed: () => state.change(
-                          (repo) => repo.declineInvitation(i.id),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        SmallButton(
+                          label: l10n.accept,
+                          onPressed: () => attemptMoney(
+                            context,
+                            () => state.acceptInvitation(i.id),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        SmallButton(
+                          label: l10n.decline,
+                          outlined: true,
+                          onPressed: () => attemptMoney(
+                            context,
+                            () => state.change(
+                              (repo) => repo.declineInvitation(i.id),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

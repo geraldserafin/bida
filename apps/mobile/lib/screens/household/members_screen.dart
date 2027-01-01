@@ -10,8 +10,15 @@ import '../../theme/app_theme.dart';
 import '../../util/money_format.dart';
 import '../../util/money_steps.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_dialog.dart';
+import '../../widgets/app_scaffold.dart';
+import '../../widgets/app_sheet.dart';
+import '../../widgets/category_tile.dart';
+import '../../widgets/messages.dart';
 import '../../widgets/remote_data.dart';
 import '../../widgets/screen_header.dart';
+import '../../widgets/settings_row.dart';
+import '../../widgets/transaction_row.dart';
 
 /// The members of the household with their roles and shares (F14). Owners
 /// give and take the owner role (F22), freeze and remove members (F36) and
@@ -28,88 +35,101 @@ class MembersScreen extends StatelessWidget {
     if (household == null) return const SizedBox.shrink();
     final owner = household.isOwner;
     final me = context.watch<AuthState>().email;
-    return Scaffold(
-      appBar: FormTopBar(title: l10n.members, where: household.name),
+    return AppScaffold(
+      topBar: FormTopBar(title: l10n.members, where: household.name),
+      actions: [
+        if (owner)
+          AppButton(
+            label: l10n.invite,
+            icon: AppIcons.personAdd,
+            onPressed: () => _invite(context, household),
+          ),
+      ],
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 32),
+        padding: pagePadding(context, actions: owner),
         children: [
-          for (final m in state.members)
-            ListTile(
-              title: Text(m.displayName),
-              subtitle: Text(
-                [
-                  m.role == Role.owner ? l10n.roleOwner : l10n.roleMember,
-                  if (m.frozen) l10n.frozen,
-                  l10n.shareOf(formatMinor(m.shareMinor)),
-                ].join(' · '),
-                style: TextStyle(color: m.shareMinor < 0 ? c.danger : null),
-              ),
-              trailing: owner && m.email != me
-                  ? PopupMenuButton<String>(
-                      onSelected: (a) => _act(context, household, m, a),
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'role',
-                          child: Text(
-                            m.role == Role.owner
-                                ? l10n.takeOwner
-                                : l10n.makeOwner,
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'freeze',
-                          child: Text(m.frozen ? l10n.unfreeze : l10n.freeze),
-                        ),
-                        PopupMenuItem(
-                          value: 'remove',
-                          child: Text(l10n.removeMember),
-                        ),
-                      ],
-                    )
-                  : null,
-            ),
-          if (owner) ...[
-            const Divider(),
+          ListCard(
+            children: [
+              for (final (i, m) in state.members.indexed)
+                _MemberRow(
+                  member: m,
+                  color: _memberColors[i % _memberColors.length],
+                  trailing: owner && m.email != me
+                      ? SheetMenuButton<String>(
+                          title: m.displayName,
+                          onSelected: (a) => _act(context, household, m, a),
+                          options: [
+                            SheetOption(
+                              'role',
+                              m.role == Role.owner
+                                  ? l10n.takeOwner
+                                  : l10n.makeOwner,
+                              leading: const Icon(AppIcons.shieldPerson),
+                            ),
+                            SheetOption(
+                              'freeze',
+                              m.frozen ? l10n.unfreeze : l10n.freeze,
+                              leading: const Icon(AppIcons.acUnit),
+                            ),
+                            SheetOption(
+                              'remove',
+                              l10n.removeMember,
+                              danger: true,
+                              leading: Icon(
+                                AppIcons.personRemove,
+                                color: c.danger,
+                              ),
+                            ),
+                          ],
+                        )
+                      : null,
+                ),
+            ],
+          ),
+          if (owner)
             RemoteData<List<Invitation>>(
+              inList: true,
               version: state.version,
               load: () => state.repository.householdInvitations(household.id),
-              builder: (context, invitations) => Column(
-                children: [
-                  for (final i in invitations)
-                    ListTile(
-                      leading: const Icon(Icons.mail_outline),
-                      title: Text(i.email),
-                      subtitle: Text(l10n.invitationPending),
-                      trailing: IconButton(
-                        tooltip: l10n.revoke,
-                        icon: const Icon(Icons.close),
-                        onPressed: () => attemptMoney(
-                          context,
-                          () => state.change(
-                            (repo) => repo.revokeInvitation(household.id, i.id),
-                          ),
-                        ),
+              builder: (context, invitations) => invitations.isEmpty
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: RowGroup(
+                        children: [
+                          for (final i in invitations)
+                            SettingsRow(
+                              icon: AppIcons.mail,
+                              title: i.email,
+                              subtitle: l10n.invitationPending,
+                              trailing: IconButton(
+                                tooltip: l10n.revoke,
+                                icon: const Icon(AppIcons.close),
+                                onPressed: () => attemptMoney(
+                                  context,
+                                  () => state.change(
+                                    (repo) => repo.revokeInvitation(
+                                      household.id,
+                                      i.id,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                ],
+            ),
+          const SizedBox(height: 32),
+          RowGroup(
+            children: [
+              SettingsRow(
+                icon: AppIcons.logout,
+                title: l10n.leaveHousehold,
+                danger: true,
+                onTap: () => _leave(context, household),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: AppButton(
-                label: l10n.invite,
-                kind: ButtonKind.secondary,
-                onPressed: () => _invite(context, household),
-              ),
-            ),
-          ],
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: AppButton(
-              label: l10n.leaveHousehold,
-              kind: ButtonKind.secondary,
-              onPressed: () => _leave(context, household),
-            ),
+            ],
           ),
         ],
       ),
@@ -128,9 +148,10 @@ class MembersScreen extends StatelessWidget {
       case 'role':
         final yes = await confirmDanger(
           context,
-          title: m.role == Role.owner ? l10n.takeOwner : l10n.makeOwner,
+          title: l10n.changeRoleTitle,
           body: l10n.roleConfirm(m.displayName),
-          action: l10n.confirm,
+          action: m.role == Role.owner ? l10n.takeOwner : l10n.makeOwner,
+          danger: false,
         );
         if (!yes || !context.mounted) return;
         await attemptMoney(
@@ -147,9 +168,10 @@ class MembersScreen extends StatelessWidget {
         if (!m.frozen) {
           final yes = await confirmDanger(
             context,
-            title: l10n.freeze,
+            title: l10n.freezeTitle,
             body: l10n.freezeConfirm(m.displayName),
             action: l10n.freeze,
+            danger: false,
           );
           if (!yes || !context.mounted) return;
         }
@@ -162,7 +184,7 @@ class MembersScreen extends StatelessWidget {
       case 'remove':
         final yes = await confirmDanger(
           context,
-          title: l10n.removeMember,
+          title: l10n.removeMemberTitle,
           body: l10n.removeMemberConfirm(m.displayName),
           action: l10n.removeMember,
         );
@@ -179,46 +201,23 @@ class MembersScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final state = context.read<BudgetState>();
     final messenger = ScaffoldMessenger.of(context);
-    final email = TextEditingController();
-    String? error;
-    final send = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(l10n.invite),
-          content: TextField(
-            controller: email,
-            autofocus: true,
-            keyboardType: TextInputType.emailAddress,
-            decoration: InputDecoration(
-              labelText: l10n.email,
-              errorText: error,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => emailPattern.hasMatch(email.text.trim())
-                  ? Navigator.of(ctx).pop(true)
-                  : setState(() => error = l10n.enterValidEmail),
-              child: Text(l10n.send),
-            ),
-          ],
-        ),
-      ),
+    final address = await askText(
+      context,
+      title: l10n.invite,
+      label: l10n.email,
+      hint: l10n.emailHint,
+      action: l10n.send,
+      keyboardType: TextInputType.emailAddress,
+      problem: (text) =>
+          emailPattern.hasMatch(text) ? null : l10n.enterValidEmail,
     );
-    final address = email.text.trim();
-    email.dispose();
-    if (send != true || !context.mounted) return;
+    if (address == null || !context.mounted) return;
     final sent = await attemptMoney(
       context,
       () => state.change((repo) => repo.invite(household.id, address)),
     );
     if (!sent) return;
-    messenger.showSnackBar(SnackBar(content: Text(l10n.inviteSent(address))));
+    showMessage(messenger, l10n.inviteSent(address));
   }
 
   Future<bool> _evenOut(BuildContext context, Household household) async {
@@ -227,12 +226,13 @@ class MembersScreen extends StatelessWidget {
     final share =
         state.memberWith(context.read<AuthState>().email)?.shareMinor ?? 0;
     if (share >= 0) return true;
-    final amount = formatMinor(-share);
+    final amount = formatExact(-share);
     final pay = await confirmDanger(
       context,
       title: l10n.evenOutTitle,
       body: l10n.evenOutBody(amount),
       action: l10n.evenOutAction(amount),
+      danger: false,
     );
     if (!pay || !context.mounted) return false;
     final outcome = await transferWithTopUp(
@@ -249,26 +249,14 @@ class MembersScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final state = context.read<BudgetState>();
     if (!await _evenOut(context, household) || !context.mounted) return;
-    final choice = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.leaveHousehold),
-        content: Text(l10n.leaveBody(household.name)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.leaveKeepShares),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.leaveWithdraw),
-          ),
-        ],
-      ),
+    final choice = await showAppDialog<bool>(
+      context,
+      title: l10n.leaveTitle,
+      body: l10n.leaveBody(household.name),
+      choices: [
+        DialogChoice(true, l10n.leaveWithdraw, kind: ButtonKind.primary),
+        DialogChoice(false, l10n.leaveKeepShares),
+      ],
     );
     if (choice == null || !context.mounted) return;
     final navigator = Navigator.of(context);
@@ -277,5 +265,78 @@ class MembersScreen extends StatelessWidget {
       () => state.leaveHousehold(household.id, withdraw: choice),
     );
     if (ok) navigator.pop();
+  }
+}
+
+const _memberColors = [
+  CategoryColors.cornflower,
+  CategoryColors.sea,
+  CategoryColors.orchid,
+  CategoryColors.gold,
+  CategoryColors.rose,
+  CategoryColors.cyan,
+];
+
+class _MemberRow extends StatelessWidget {
+  const _MemberRow({
+    required this.member,
+    required this.color,
+    required this.trailing,
+  });
+
+  final Member member;
+  final Color color;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = AppColors.of(context);
+    final m = member;
+    final negative = m.shareMinor < 0;
+    return ListRow(
+      child: Row(
+        children: [
+          CategoryTile(color: color, icon: AppIcons.person),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  m.displayName,
+                  style: AppType.body1Strong.copyWith(color: c.text),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    m.role == Role.owner ? l10n.roleOwner : l10n.roleMember,
+                    if (m.frozen) l10n.frozen,
+                  ].join(' · '),
+                  style: AppType.caption.copyWith(color: c.textSecondary),
+                ),
+                Row(
+                  children: [
+                    if (negative) ...[
+                      Icon(AppIcons.error, size: 16, fill: 1, color: c.danger),
+                      const SizedBox(width: 4),
+                    ],
+                    Flexible(
+                      child: Text(
+                        l10n.shareOf(formatMinor(m.shareMinor)),
+                        style: AppType.caption.copyWith(
+                          color: negative ? c.danger : c.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
   }
 }

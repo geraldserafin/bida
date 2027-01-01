@@ -1,36 +1,33 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
-import 'dashed_border.dart';
+import 'pressable.dart';
 
-/// The kinds of buttons ("Przycisk") in the design.
-enum ButtonKind {
-  /// near-white pill: the one action the screen is about
-  primary,
+enum ButtonKind { primary, tonal, secondary, text, danger, dangerText }
 
-  /// outlined pill
-  secondary,
+enum ButtonSize {
+  l(56, 24, 24, 8),
+  m(48, 20, 20, 8),
+  s(36, 12, 20, 4);
 
-  /// grey pill, for actions inside a card
-  tonal,
+  const ButtonSize(this.height, this.padding, this.icon, this.gap);
 
-  /// grey outlined pill floating over content ("+ Wpłata")
-  raised,
-
-  /// dashed rounded rectangle, for "+ add" actions in a list
-  dashed,
+  final double height;
+  final double padding;
+  final double icon;
+  final double gap;
 }
 
-/// A full-height (52) button in one of the design's [ButtonKind]s. Shows a
-/// spinner instead of the label while [busy].
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.kind = ButtonKind.primary,
+    this.size = ButtonSize.l,
     this.busy = false,
-    this.height = 52,
+    this.icon,
+    this.raised = false,
   });
 
   final String label;
@@ -38,76 +35,93 @@ class AppButton extends StatelessWidget {
   /// Null disables the button.
   final VoidCallback? onPressed;
   final ButtonKind kind;
+  final ButtonSize size;
   final bool busy;
-  final double height;
+  final IconData? icon;
+  final bool raised;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final enabled = onPressed != null && !busy;
-    final (Color fill, Color fg, BorderSide side) = switch (kind) {
-      ButtonKind.primary => (c.primary, c.onPrimary, BorderSide.none),
-      ButtonKind.secondary => (
-        Colors.transparent,
-        c.text,
-        BorderSide(color: c.borderStrong),
-      ),
-      ButtonKind.tonal => (c.surface2, c.text, BorderSide.none),
-      ButtonKind.raised => (
-        c.surface2,
-        c.text,
-        BorderSide(color: c.borderStrong),
-      ),
-      ButtonKind.dashed => (Colors.transparent, c.text, BorderSide.none),
+    final disabled = onPressed == null && !busy;
+    final (Color fill, Color content, Color? border) = switch (kind) {
+      ButtonKind.primary => (c.primary, c.onPrimary, null),
+      ButtonKind.tonal => (raised ? c.surface4 : c.surface3, c.text, null),
+      ButtonKind.secondary => (Colors.transparent, c.text, c.borderStrong),
+      ButtonKind.text => (Colors.transparent, c.primary, null),
+      ButtonKind.danger => (c.dangerContainer, c.onDangerContainer, null),
+      ButtonKind.dangerText => (Colors.transparent, c.danger, null),
     };
-    final radius = kind == ButtonKind.dashed ? 14.0 : height / 2;
+    final (Color offFill, Color? offBorder) = switch (kind) {
+      ButtonKind.primary => (raised ? c.surface4 : c.surface3, null),
+      ButtonKind.tonal || ButtonKind.danger => (c.surface2, null),
+      ButtonKind.secondary => (Colors.transparent, c.borderDefault),
+      ButtonKind.text || ButtonKind.dangerText => (Colors.transparent, null),
+    };
+    final color = disabled ? c.textDisabled : content;
+    final side = disabled ? offBorder : border;
+    final shownIcon =
+        icon ?? (kind == ButtonKind.dangerText ? AppIcons.delete : null);
+    final tap = busy ? null : onPressed;
 
-    Widget button = Material(
-      color: fill,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),
-        side: side,
+    final text = Text(
+      label,
+      maxLines: 2,
+      textAlign: TextAlign.center,
+      overflow: TextOverflow.ellipsis,
+      style: (size == ButtonSize.s ? AppType.label2 : AppType.label1).copyWith(
+        color: color,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: enabled ? onPressed : null,
-        child: SizedBox(
-          height: height,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Center(
-              child: busy
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: fg,
-                      ),
-                    )
-                  : Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: fg,
-                      ),
-                    ),
-            ),
+    );
+    final button = Pressable(
+      onTap: tap,
+      color: disabled ? offFill : fill,
+      contentColor: color,
+      pressedOpacity: kind == ButtonKind.primary ? 0.12 : 0.10,
+      shape: StadiumBorder(
+        side: side == null ? BorderSide.none : BorderSide(color: side),
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: size.height,
+          minWidth: size == ButtonSize.s ? 64 : 96,
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: size.padding, vertical: 4),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Opacity(
+                opacity: busy ? 0 : 1,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (shownIcon != null) ...[
+                      Icon(shownIcon, size: size.icon, color: color),
+                      SizedBox(width: size.gap),
+                    ],
+                    Flexible(child: text),
+                  ],
+                ),
+              ),
+              if (busy)
+                SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    strokeCap: StrokeCap.round,
+                    color: content,
+                  ),
+                ),
+            ],
           ),
         ),
       ),
     );
-    if (kind == ButtonKind.dashed) {
-      button = DashedBorder(
-        color: c.borderStrong,
-        radius: radius,
-        child: button,
-      );
-    }
-    return Opacity(opacity: enabled || busy ? 1 : 0.45, child: button);
+    return size == ButtonSize.s
+        ? TouchTarget(onTap: tap, child: button)
+        : button;
   }
 }
 
@@ -118,6 +132,7 @@ class SmallButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.outlined = false,
+    this.icon,
   });
 
   final String label;
@@ -125,40 +140,14 @@ class SmallButton extends StatelessWidget {
 
   /// Outlined (Usuń, Anuluj) rather than filled grey (Potwierdź).
   final bool outlined;
+  final IconData? icon;
 
   @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Opacity(
-      opacity: onPressed == null ? 0.45 : 1,
-      child: Material(
-        color: outlined ? Colors.transparent : c.surface2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(outlined ? 12 : 18),
-          side: outlined ? BorderSide(color: c.borderStrong) : BorderSide.none,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: outlined ? 40 : 36),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Center(
-                widthFactor: 1,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: outlined ? c.textSoft : c.text,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppButton(
+    label: label,
+    icon: icon,
+    size: ButtonSize.s,
+    kind: outlined ? ButtonKind.secondary : ButtonKind.tonal,
+    onPressed: onPressed,
+  );
 }

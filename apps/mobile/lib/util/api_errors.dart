@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/api_exception.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/messages.dart';
 
 final emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
@@ -30,9 +31,7 @@ Future<bool> attempt(
     await action();
     return true;
   } on ApiException catch (error) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(apiErrorMessage(l10n, error))),
-    );
+    showMessage(messenger, apiErrorMessage(l10n, error));
     return false;
   }
 }

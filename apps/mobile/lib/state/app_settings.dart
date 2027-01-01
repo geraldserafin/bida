@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../util/haptics.dart';
+import '../util/money_format.dart';
+
 /// What the households on the dashboard show (F38): the calendar month, the
 /// current period of the chosen household, or a range of days.
 enum DashboardRange { month, period, custom }
 
-/// User preferences: theme, the last household and what the dashboard shows.
+/// User preferences: the last household and what the dashboard shows.
 /// Persisted in secure storage (small, device-local, no server).
 class AppSettings extends ChangeNotifier {
-  static const _kThemeMode = 'pref_theme_mode';
+  static const _kHideAmounts = 'pref_hide_amounts';
+  static const _kHaptics = 'pref_haptics';
+  static const _kReduceMotion = 'pref_reduce_motion';
   static const _kHousehold = 'pref_household';
   static const _kRange = 'pref_dashboard_range';
   static const _kFrom = 'pref_dashboard_from';
@@ -19,8 +24,11 @@ class AppSettings extends ChangeNotifier {
   AppSettings({FlutterSecureStorage? storage})
     : _storage = storage ?? const FlutterSecureStorage();
 
-  ThemeMode _themeMode = ThemeMode.dark;
-  ThemeMode get themeMode => _themeMode;
+  bool get hideAmounts => amountsHidden;
+  bool get haptics => Haptics.enabled;
+
+  bool _reduceMotion = false;
+  bool get reduceMotion => _reduceMotion;
 
   /// The household chosen last (F06); null before there is one.
   String? _householdId;
@@ -38,12 +46,9 @@ class AppSettings extends ChangeNotifier {
       : DateTimeRange(start: _from!, end: _to!);
 
   Future<void> load() async {
-    final tm = await _storage.read(key: _kThemeMode);
-    _themeMode = switch (tm) {
-      'light' => ThemeMode.light,
-      'system' => ThemeMode.system,
-      _ => ThemeMode.dark,
-    };
+    amountsHidden = await _storage.read(key: _kHideAmounts) == 'true';
+    Haptics.enabled = await _storage.read(key: _kHaptics) != 'false';
+    _reduceMotion = await _storage.read(key: _kReduceMotion) == 'true';
     _householdId = await _storage.read(key: _kHousehold);
     _range =
         DashboardRange.values.asNameMap()[await _storage.read(key: _kRange)] ??
@@ -53,11 +58,22 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setThemeMode(ThemeMode mode) async {
-    if (mode == _themeMode) return;
-    _themeMode = mode;
+  Future<void> setHideAmounts(bool value) async {
+    amountsHidden = value;
     notifyListeners();
-    await _storage.write(key: _kThemeMode, value: mode.name);
+    await _storage.write(key: _kHideAmounts, value: '$value');
+  }
+
+  Future<void> setHaptics(bool value) async {
+    Haptics.enabled = value;
+    notifyListeners();
+    await _storage.write(key: _kHaptics, value: '$value');
+  }
+
+  Future<void> setReduceMotion(bool value) async {
+    _reduceMotion = value;
+    notifyListeners();
+    await _storage.write(key: _kReduceMotion, value: '$value');
   }
 
   Future<void> setHousehold(String? id) async {
